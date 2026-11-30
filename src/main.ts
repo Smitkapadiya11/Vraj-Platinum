@@ -657,6 +657,33 @@ function rebuildUnitLabels() {
   }
 }
 const pv = new THREE.Vector3();
+// Tower labels stay pinned to their own roof: never pushed sideways. When the towers are close on screen,
+// labels drop to the letter only and stack upward on a longer stem that still ends on the roof.
+function placeTowers(show: boolean) {
+  const w = innerWidth, h = innerHeight;
+  const pts: { el: HTMLElement; x: number; y: number }[] = [];
+  for (const l of towerLabels) {
+    pv.copy(l.pos).project(world.camera);
+    const x = (pv.x * 0.5 + 0.5) * w, y = (-pv.y * 0.5 + 0.5) * h;
+    const on = show && pv.z < 1 && x > -40 && x < w + 40 && y > 40 && y < h - 60;
+    l.el.style.display = on ? '' : 'none';
+    if (on) pts.push({ el: l.el, x, y });
+  }
+  const FULL_W = 160, FULL_H = 64, MINI_W = 48, MINI_H = 46, STEM = 26, GAP = 6;
+  const crowded = IS_MOBILE || pts.some((a, i) => pts.some((b, j) => j > i && Math.abs(a.x - b.x) < FULL_W && Math.abs(a.y - b.y) < FULL_H + 10));
+  labelLayer.classList.toggle('crowd', crowded);
+  const W = crowded ? MINI_W : FULL_W, H = crowded ? MINI_H : FULL_H;
+  pts.sort((a, b) => b.y - a.y);
+  const boxes: { x: number; top: number; bot: number }[] = [];
+  for (const p of pts) {
+    let lift = 0;
+    const clash = () => boxes.some((q) => Math.abs(q.x - p.x) < W + GAP && p.y - STEM - lift > q.top - GAP && p.y - STEM - lift - H < q.bot + GAP);
+    for (let k = 0; k < 6 && clash(); k++) lift += H + GAP;
+    boxes.push({ x: p.x, top: p.y - STEM - lift - H, bot: p.y - STEM - lift });
+    p.el.style.setProperty('--stem', `${STEM + lift}px`);
+    p.el.style.transform = `translate(-50%,-100%) translate(${p.x}px, ${p.y}px)`;
+  }
+}
 world.onTick(() => {
   const w = innerWidth, h = innerHeight;
   // labels never sit on top of each other: project, then push overlapping ones apart vertically
@@ -681,7 +708,7 @@ world.onTick(() => {
       p.el.style.transform = `translate(${ax}%,${ay}%) translate(${p.x}px, ${p.y}px)`;
     }
   };
-  place(towerLabels, S.mode === 'campus' && entered, -50, -100);
+  placeTowers(S.mode === 'campus' && entered);
   place(unitLabelEls, !(IS_MOBILE && S.unit), -50, -50);
   if (S.mode !== 'balcony') {
     const cmp = document.getElementById('cmpN')?.parentElement;
@@ -986,7 +1013,12 @@ function openMore() {
       <a class="btn primary" href="${waLink()}" target="_blank" rel="noopener">${icon('wa')}${t('whatsapp')}</a>
       <a class="btn" href="tel:${PROJECT.phone}">${icon('phone')}${t('call')}</a>
       <a class="btn" href="${PROJECT.brochure}" target="_blank" rel="noopener">${icon('doc')}${t('brochure')}</a>
-    </div>`);
+    </div>
+    <a class="ks-credit in-sheet" href="https://www.kapadiya.tech/" target="_blank" rel="noopener" aria-label="Built by PinYourSite, Kapadiya &amp; Sons. Visit kapadiya.tech">
+      <span class="ks-mark" aria-hidden="true">K<i>&amp;</i>S</span>
+      <span class="ks-txt"><small>Built by PinYourSite</small><b>Kapadiya &amp; Sons</b></span>
+      <span class="ks-go">kapadiya.tech <span aria-hidden="true">↗</span></span>
+    </a>`);
   $('#sheet').querySelectorAll<HTMLElement>('[data-i]').forEach((b) => (b.onclick = () => items[+b.dataset.i!][2]()));
   renderTabs();
 }
