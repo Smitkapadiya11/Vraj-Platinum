@@ -251,7 +251,7 @@ WHITETOP = mat('w_whitetop', '#F3F2EF', 0.25)
 ORANGE = mat('w_orange', '#C4572C', 0.55)
 FIGURE = mat('w_figure', '#1A1A1A', 0.4, 0.3)
 CLOCK = mat('w_clock', '#F6F6F4', 0.3)
-SHAG = mat('w_shag', '#A9A7A3', 1.0, sheen=1.0)
+SHAG = mat('w_shag', '#BEBCB8', 1.0, sheen=1.0)
 DOORLEAF = mat('w_doorleaf', '#D9C7AE', 0.45)
 HANDLE = mat('w_handle', '#B8B8B8', 0.2, 1.0)
 GYPSUM = mat('w_gypsum', '#F2F0EC', 0.85)
@@ -271,14 +271,14 @@ if M['wall']:   # clean emulsion paint, like the real flat
     bw.inputs['Base Color'].default_value = (0.88, 0.87, 0.85, 1)
     bw.inputs['Roughness'].default_value = 0.85
 for key, asset, sc, tint in (('greyfab', 'quatrefoil_jacquard_fabric', 0.4, '#B8B8B6'), ('beigefab', 'rough_linen', 0.5, '#E6DED2'),
-                             ('linen', 'rough_linen', 0.6, '#FAF8F4'), ('duvet', 'velour_velvet', 0.6, '#B8B2A8')):
+                             ('linen', 'rough_linen', 0.6, '#FAF8F4'), ('duvet', 'rough_linen', 0.6, '#B9B3A8')):
     if M.get(key):
         tex_mat(M[key], asset, sc, rough=0.95, nor=0.4, tint=tint)
 if M['sofa']:
     tex_mat(M['sofa'], 'velour_velvet', 0.45, rough=0.9, nor=0.5, tint='#D2652F')
     bsdf(M['sofa']).inputs['Sheen Weight'].default_value = 0.7
 tex_mat(DRAPE, 'rough_linen', 0.5, rough=0.95, nor=0.3, tint='#6E6D6A')
-tex_mat(SHAG, 'terry_cloth', 0.3, rough=1.0, nor=0.8, tint='#C9C7C2')
+pass  # shag rug: plain warm grey with sheen (no tinted photo texture)
 
 # ------------------------------------------------------------------ 1. bevel every hard-edged prop (no CG-sharp corners)
 skip = ('w', 'p', 'ws', 'wh', 'gl', 'floor', 'ceiling', 'bal_', 'rail_glass', 'dl')
@@ -330,7 +330,9 @@ def curtain(name, x0, x1, y, z0, z1, m, folds, depth, thick=0.006):
 
 
 cy = LY0 + 0.16
-curtain('w_sheer', LX0 + 0.05, LX1 - 0.05, cy, 0.02, H - 0.06, SHEER, folds=26, depth=0.06, thick=0.002)
+# sheers gathered to both sides so the balcony door (and the real 14th-floor view) stays open
+curtain('w_sheerL', LX0 + 0.05, DOOR_X0 + 0.15, cy, 0.02, H - 0.06, SHEER, folds=10, depth=0.07, thick=0.002)
+curtain('w_sheerR', DOOR_X1 - 0.15, LX1 - 0.05, cy, 0.02, H - 0.06, SHEER, folds=10, depth=0.07, thick=0.002)
 curtain('w_drapeL', LX0 + 0.03, LX0 + 0.75, cy + 0.08, 0.02, H - 0.06, DRAPE, folds=6, depth=0.11)
 curtain('w_drapeR', LX1 - 0.75, LX1 - 0.03, cy + 0.08, 0.02, H - 0.06, DRAPE, folds=6, depth=0.11)
 box('w_track', LX0, LX1, cy - 0.04, cy + 0.14, H - 0.06, H - 0.02, BLACKMETAL)
