@@ -90,6 +90,7 @@ function syncPhoto() {
 }
 
 type Mode = 'campus' | 'tower' | 'unit' | 'balcony' | 'interior';
+let homesPicked = false;   // the visitor chose the Flats tab (desktop shows the panel either way)
 const S = { mode: 'campus' as Mode, tower: null as string | null, floor: null as number | null, unit: null as string | null, view: 0, hover: null as string | null };
 const shortlist = new Set<string>(JSON.parse(safeGet('vp-short') || '[]'));
 function safeGet(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -139,15 +140,16 @@ function activeTab() {
   if (touring) return 'drone';
   if (S.mode === 'balcony' || walk.active) return 'balcony';
   if ($('#modal').classList.contains('on')) return modalTab;
-  return ctxOpen ? 'homes' : 'explore';
+  // desktop keeps the panel open as part of exploring: Flats lights up only once the visitor picks homes
+  return ctxOpen && (IS_MOBILE || homesPicked || !!S.tower) ? 'homes' : 'explore';
 }
 let modalTab = '';
 function renderTabs() {
   const tabs: [string, string, string, () => void][] = [
-    ['explore', 'cube', t('tabExplore'), () => { closeModal(); stopTour(); goCampus(); if (IS_MOBILE && ctxOpen) setCtxOpen(false); }],
+    ['explore', 'cube', t('tabExplore'), () => { closeModal(); stopTour(); homesPicked = false; goCampus(); if (IS_MOBILE && ctxOpen) setCtxOpen(false); else renderTabs(); }],
     ['drone', 'drone', t('tabDrone'), () => { closeModal(); droneTour(); }],
     ['balcony', 'home', t('tabBalcony'), () => { closeModal(); openWalk('door'); }],
-    ['homes', 'home', t('tabHomes'), () => { stopTour(); if ($('#modal').classList.contains('on')) closeModal(); if (S.mode === 'balcony') { exitBalcony(); } setCtxOpen(!ctxOpen); }],
+    ['homes', 'home', t('tabHomes'), () => { stopTour(); if ($('#modal').classList.contains('on')) closeModal(); if (S.mode === 'balcony') { exitBalcony(); } const lit = activeTab() === 'homes'; homesPicked = !lit; setCtxOpen(!lit); }],
     ['more', 'menu', t('tabMore'), () => { stopTour(); openMore(); }],
   ];
   const el = $('#tabs');
@@ -512,7 +514,7 @@ function closeOverlayMode() {
   if (walk.active) {
     closeInside();
     S.mode = 'campus';
-    if (IS_MOBILE) { S.unit = null; S.tower = null; S.floor = null; balReturn = null; setTimeout(() => { world.resize(); goCampus(); }, 120); return; }
+    if (IS_MOBILE) { S.unit = null; S.tower = null; S.floor = null; balReturn = null; homesPicked = false; if (ctxOpen) setCtxOpen(false); setTimeout(() => { world.resize(); goCampus(); renderTabs(); }, 120); return; }
   }
   const wasBalcony = S.mode === 'balcony';
   if (wasBalcony) exitBalcony();
