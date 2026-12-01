@@ -498,17 +498,70 @@ body.interior #dock, body.bal #dock { display: none !important; }
 @media (max-width: 860px) { .ks-pill { display: none; } .ks-txt b { font-size: 15px; } .ks-go { padding: 7px 10px; font-size: 11px; } }
 body.touring .ks-pill, body.interior .ks-pill, body.bal .ks-pill, body.photo .ks-pill { display: none !important; }
 
-/* ---------- first-person walkthrough ---------- */
-.walk-ui { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
-.walk-ui .joy { pointer-events: auto; position: absolute; left: calc(26px + env(safe-area-inset-left, 0px)); bottom: calc(110px + var(--safe-b)); width: 128px; height: 128px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); touch-action: none; display: none; }
-.walk-ui .joy i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 6px 20px rgba(0,0,0,.35); transition: transform .08s; }
-.walk-ui .walk-keys { position: absolute; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; font-size: 12.5px; color: #fff;
-  background: rgba(12,15,20,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; transition: opacity 1s; }
+/* ---------- first-person walkthrough (full-screen) ---------- */
+body.walking #top, body.walking #tabs, body.walking #ctx, body.walking #card, body.walking #hud, body.walking #chips,
+body.walking #dock, body.walking .ks-pill, body.walking .attrib, body.walking #guide, body.walking #labels, body.walking #roomLabels,
+body.walking #hint, body.walking .toast { display: none !important; }
+body.walking { overscroll-behavior: none; touch-action: none; }
+.walk-ui { position: fixed; inset: 0; z-index: 30; pointer-events: none; font-family: var(--sans); color: #fff; user-select: none; -webkit-user-select: none; }
+.walk-ui > * { pointer-events: auto; }
+.walk-ui .w-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px)); pointer-events: none; }
+.walk-ui .w-top > * { pointer-events: auto; }
+.w-room { display: grid; gap: 1px; padding: 9px 16px 10px; border-radius: 16px; background: rgba(12,15,20,.55); border: 1px solid rgba(255,255,255,.14);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 10px 30px rgba(0,0,0,.25); max-width: 46vw; }
+.w-room small { font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--copper); font-weight: 700; }
+.w-room b { font: 600 20px/1.15 var(--serif); }
+.w-room span { font-size: 12px; color: rgba(255,255,255,.7); }
+.w-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.w-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(12,15,20,.55); color: #fff; font: 600 13px var(--sans); text-decoration: none; cursor: pointer;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: background .2s, transform .2s; }
+.w-btn:hover { background: rgba(12,15,20,.75); transform: translateY(-1px); }
+.w-btn[hidden] { display: none; }
+.w-enq { background: linear-gradient(135deg, #f3d2ae, var(--copper)); color: #1a1009; border-color: transparent; }
+.w-x { background: rgba(255,255,255,.92); color: #111; border-color: transparent; }
+.w-mini { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 210px; height: 126px;
+  border-radius: 14px; background: rgba(12,15,20,.55); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer; }
+.w-list { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); display: grid; gap: 6px; padding: 10px; border-radius: 16px;
+  background: rgba(12,15,20,.78); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); max-height: calc(100% - 220px); overflow: auto; min-width: 190px; }
+.w-list[hidden] { display: none; }
+.w-list button { text-align: left; padding: 10px 14px; border-radius: 10px; border: 0; background: rgba(255,255,255,.06); color: #fff; font: 600 13.5px var(--sans); cursor: pointer; }
+.w-list button:hover, .w-list button.on { background: var(--copper); color: #1a1009; }
+.walk-ui .joy { position: absolute; left: calc(28px + env(safe-area-inset-left, 0px)); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); width: 132px; height: 132px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.16), rgba(255,255,255,.04) 70%); border: 1.5px solid rgba(255,255,255,.45);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); touch-action: none; display: none; transition: border-color .15s, transform .15s; }
+.walk-ui .joy.on { border-color: var(--copper); transform: scale(1.04); }
+.walk-ui .joy i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #e8e2da); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.walk-ui .walk-keys { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 10px 18px; border-radius: 999px;
+  font-size: 13px; background: rgba(12,15,20,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; transition: opacity 1.2s; pointer-events: none; }
 .walk-ui .walk-keys b { color: var(--copper); font-weight: 800; }
 .walk-ui .walk-keys.fade { opacity: 0; }
-#hud h3 .dim { font: 500 12.5px var(--sans); color: var(--muted); margin-left: 6px; }
+.w-cross { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: rgba(255,255,255,.9);
+  box-shadow: 0 0 0 1.5px rgba(0,0,0,.35); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.walk-ui.w-locked .w-cross { opacity: 1; }
+.w-clickto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 999px; background: rgba(12,15,20,.6);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font: 600 14px var(--sans); pointer-events: none; transition: opacity .3s; }
+.walk-ui.w-locked .w-clickto { opacity: 0; }
+.w-load { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1d2330, #0b0d12 70%); transition: opacity .7s; z-index: 2; }
+.w-load.done { opacity: 0; pointer-events: none; }
+.w-load-in { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.w-load-in small { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--copper); font-weight: 700; }
+.w-load-in b { font: 600 24px var(--serif); }
+.w-load-in i { display: block; width: 220px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+.w-load-in em { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f3d2ae, var(--copper)); transition: width .3s; }
+.w-load-in span { font-size: 12px; color: rgba(255,255,255,.6); }
+/* phones: landscape game layout */
 @media (pointer: coarse), (max-width: 860px) {
   .walk-ui .joy { display: block; }
-  .walk-ui .walk-keys { white-space: normal; text-align: center; max-width: 80vw; bottom: calc(250px + var(--safe-b)); }
+  .w-btn { height: 38px; padding: 0 12px; font-size: 12.5px; }
+  .w-btn span { display: none; }
+  .w-btn#wRooms span, .w-enq { display: inline; }
+  .w-room { padding: 7px 12px 8px; } .w-room b { font-size: 16px; } .w-room small { font-size: 8.5px; }
+  .w-mini { width: 150px; height: 90px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .walk-ui .walk-keys { white-space: normal; text-align: center; max-width: 52%; font-size: 12px; bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+  .w-list { max-height: calc(100% - 140px); }
 }
+html.walk-land, html.walk-land body { overflow: hidden; }
+html.walk-land .walk-ui { position: fixed; }

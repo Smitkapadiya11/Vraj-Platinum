@@ -44,7 +44,15 @@ function openWalkPhotos(key: string, title: string) {
     <p class="note">Photoreal visualisation of this 3D sample flat (AI-enhanced from the walkthrough render). Finishes are indicative.</p>`);
   $('#sheet').querySelectorAll<HTMLElement>('figure').forEach((f) => (f.onclick = () => lightbox(f.dataset.s!, title)));
 }
-walk.onRoom = () => { if (S.mode === 'interior' && walk.active) renderHud(); };
+walk.hooks = {
+  label: (n) => room(n),
+  onExit: () => closeOverlayMode(),
+  hasPhoto: (id) => !!(PHOTO_KEY[id] && walkPhotos[PHOTO_KEY[id]]?.length),
+  openPhoto: (id, title) => openWalkPhotos(PHOTO_KEY[id], title),
+  enquireHref: () => waLink(undefined, ' I just walked through the Vraj Platinum sample flat in 3D and would like details.'),
+  t: (k) => ({ clickLook: t('wClickLook'), rooms: t('wRooms'), balcony: t('wBalcony'), entrance: t('wEntrance'), exit: t('close'), enquire: t('enquire'), photo: t('wPhoto'),
+    loading: t('walkLoading'), hintDesk: t('wHintDesk'), hintTouch: t('wHintTouch'), title: `${t('walkTitle')} · Type A` }[k]),
+};
 const realView = new RealView(world);
 // photoreal orbit (pre-rendered Cycles frames); falls back to live 3D when the renders aren't deployed
 const orbit = new PhotoOrbit(document.body);
@@ -129,7 +137,7 @@ async function enter(fromHash: boolean) {
 // ------------------------------------------------------------------ chrome (mobile-first: one bottom tab bar)
 function activeTab() {
   if (touring) return 'drone';
-  if (S.mode === 'balcony') return 'balcony';
+  if (S.mode === 'balcony' || walk.active) return 'balcony';
   if ($('#modal').classList.contains('on')) return modalTab;
   return ctxOpen ? 'homes' : 'explore';
 }
@@ -138,7 +146,7 @@ function renderTabs() {
   const tabs: [string, string, string, () => void][] = [
     ['explore', 'cube', t('tabExplore'), () => { closeModal(); stopTour(); goCampus(); if (IS_MOBILE && ctxOpen) setCtxOpen(false); }],
     ['drone', 'drone', t('tabDrone'), () => { closeModal(); droneTour(); }],
-    ['balcony', 'eye', t('tabBalcony'), () => { closeModal(); openBalconyView(); }],
+    ['balcony', 'home', t('tabBalcony'), () => { closeModal(); openWalk('door'); }],
     ['homes', 'home', t('tabHomes'), () => { stopTour(); if ($('#modal').classList.contains('on')) closeModal(); if (S.mode === 'balcony') { exitBalcony(); } setCtxOpen(!ctxOpen); }],
     ['more', 'menu', t('tabMore'), () => { stopTour(); openMore(); }],
   ];
@@ -315,8 +323,8 @@ function renderCard() {
     </div>`;
   $('#cardX').onclick = () => { S.unit = null; S.mode = 'tower'; refreshFloor(); orbit.focus(null); syncPhoto(); renderCard(); renderCtx(); syncHash(); };
   const ab = document.getElementById('aBal');
-  if (ab) ab.onclick = () => openBalconyView('balcony');
-  $('#aTour').onclick = () => openBalconyView('view');
+  if (ab) ab.onclick = () => openWalk('balcony');
+  $('#aTour').onclick = () => openWalk('door');
   $('#a3d').onclick = () => openInterior(u.type);
   $('#aPlan').onclick = () => openPlan(u);
   $('#aCost').onclick = () => openCost(u);
@@ -479,15 +487,14 @@ function closeInside() {
   interior.close();
 }
 async function openWalk(at: 'door' | 'balcony' = 'door') {
+  walk.enterImmersive();                       // must run inside the tap: fullscreen + landscape lock on phones
   stopTour();
   if (S.mode === 'balcony') exitBalcony();
-  if (S.mode === 'interior') closeInside();
+  if (S.mode === 'interior' && !walk.active) interior.close();
+  closeModal();
   S.mode = 'interior';
   renderAll();
-  renderHud('A', 0);
-  await walk.open((p) => { if (S.mode === 'interior' && !walk.room) renderHud('A', p); }, at);
-  if (S.mode !== 'interior' || !walk.active) return;
-  renderHud('A');
+  await walk.open(undefined, at);
   syncHash();
 }
 async function openInterior(type: 'A' | 'B' | 'C') {
@@ -502,6 +509,11 @@ async function openInterior(type: 'A' | 'B' | 'C') {
   hint(t('dragHint'));
 }
 function closeOverlayMode() {
+  if (walk.active) {
+    closeInside();
+    S.mode = 'campus';
+    if (IS_MOBILE) { S.unit = null; S.tower = null; S.floor = null; balReturn = null; setTimeout(() => { world.resize(); goCampus(); }, 120); return; }
+  }
   const wasBalcony = S.mode === 'balcony';
   if (wasBalcony) exitBalcony();
   if (S.mode === 'interior') closeInside();
@@ -535,23 +547,9 @@ function renderHud(type?: string, progress?: number) {
     $('#hudX').onclick = () => closeOverlayMode();
     return;
   }
-  if (S.mode === 'interior' && walk.active) {
-    const r = walk.room;
-    h.classList.remove('hidden');
-    chips.classList.remove('hidden');
-    const loading = progress !== undefined && !r;
-    h.innerHTML = `<div><div class="eyebrow">${t('walkTitle')} · Type A</div><h3>${loading ? t('walkLoading') + ` ${Math.round((progress || 0) * 100)}%` : r ? room(r.name) : t('sampleFlat')}${r?.dim ? ` <small class="dim">${r.dim}</small>` : ''}</h3>
-      <small>${t('walkNote')}</small></div>
-      <button class="btn sm exitb" id="hudX">✕ ${t('close')}</button>`;
-    const P = PLANS.A;
-    const pk = r ? PHOTO_KEY[r.id] : undefined;
-    chips.innerHTML = (pk && walkPhotos[pk]?.length ? `<button class="chip on" id="wPhoto">📸 Photoreal photo</button>` : '') + `<button class="chip" id="wBal">🌇 ${t('toBalcony')}</button><button class="chip" id="wDoor">${t('toDoor')}</button>` + P.rooms.filter((q) => q.dim && q.id !== 'balcony').map((q) => `<button class="chip${r?.id === q.id ? ' on' : ''}" data-r="${q.id}">${room(q.name)}</button>`).join('');
-    chips.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => (b.onclick = () => walk.goRoom(b.dataset.r!)));
-    $('#wBal').onclick = () => walk.place('balcony');
-    const wp = document.getElementById('wPhoto');
-    if (wp && pk && r) wp.onclick = () => openWalkPhotos(pk, room(r.name));
-    $('#wDoor').onclick = () => walk.place('door');
-    $('#hudX').onclick = () => closeOverlayMode();
+  if (S.mode === 'interior' && walk.active) {    // the walkthrough draws its own full-screen UI
+    h.classList.add('hidden');
+    chips.classList.add('hidden');
     return;
   }
   if (S.mode === 'interior') {
@@ -942,7 +940,7 @@ function openPlan(u: Unit) {
   $('#planImg').onclick = () => lightbox(PLAN_IMG[u.type], `${P.label} plan`);
   $('#p3d').onclick = () => { closeModal(); openInterior(u.type); };
   const pb = document.getElementById('pBal');
-  if (pb) pb.onclick = () => { closeModal(); openBalconyView(); };
+  if (pb) pb.onclick = () => { closeModal(); openWalk('balcony'); };
 }
 
 function openCost(u: Unit) {
@@ -1108,7 +1106,7 @@ function syncHash() {
 }
 function route() {
   const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (p[0] === 'balcony') { openBalconyView(p[1] || 'balcony'); return; }
+  if (p[0] === 'balcony') { openWalk('balcony'); return; }
   if (p[0] === 'tour') { droneTour(); return; }
   if (p[0] === 'walk') { openWalk(p[1] === 'balcony' ? 'balcony' : 'door'); return; }
   if (p[0] === 'tower' && p[1] && TOWERS.includes(p[1])) {
