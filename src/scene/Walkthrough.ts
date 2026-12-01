@@ -25,6 +25,7 @@ export class Walkthrough {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(IS_MOBILE ? 74 : 68, innerWidth / innerHeight, 0.03, 2000);
   active = false;
+  ready = false;
   room?: Room;
   onRoom?: (r: Room | undefined) => void;
   private loaded?: Promise<void>;
@@ -45,7 +46,7 @@ export class Walkthrough {
   private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   constructor(private world: World) {
-    world.onTick((dt) => { if (this.active) this.tick(Math.min(dt, 0.05)); });
+    world.onTick((dt) => { if (this.active && this.ready) this.tick(Math.min(dt, 0.05)); });
   }
 
   // ---------------------------------------------------------------- loading
@@ -87,10 +88,10 @@ export class Walkthrough {
         const name = (mesh.material as THREE.Material).name;
         if (name.startsWith('lm_')) {
           mesh.material = new THREE.MeshBasicMaterial({ map: maps.get(name), toneMapped: false });
-        } else if (name === 'glass') {
+        } else if (name.startsWith('glass')) {
           mesh.material = new THREE.MeshBasicMaterial({ color: 0xd9e6ec, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
           mesh.renderOrder = 3;
-        } else if (name === 'sheer') {
+        } else if (name.startsWith('sheer')) {
           mesh.material = new THREE.MeshBasicMaterial({ color: 0xf6f3ee, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
           mesh.renderOrder = 2;
         }
@@ -177,11 +178,13 @@ export class Walkthrough {
     await this.load(onProgress);
     if (!this.active) return;
     this.place(at);
+    this.ready = true;
     this.bindInput();
   }
 
   close() {
     this.active = false;
+    this.ready = false;
     this.auto?.kill();
     this.keys.clear();
     this.joy.set(0, 0);

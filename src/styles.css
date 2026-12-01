@@ -497,3 +497,18 @@ body.interior #dock, body.bal #dock { display: none !important; }
 .ks-pill:hover { color: var(--text); border-color: rgba(211,154,106,.6); transform: translateY(-1px); }
 @media (max-width: 860px) { .ks-pill { display: none; } .ks-txt b { font-size: 15px; } .ks-go { padding: 7px 10px; font-size: 11px; } }
 body.touring .ks-pill, body.interior .ks-pill, body.bal .ks-pill, body.photo .ks-pill { display: none !important; }
+
+/* ---------- first-person walkthrough ---------- */
+.walk-ui { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
+.walk-ui .joy { pointer-events: auto; position: absolute; left: calc(26px + env(safe-area-inset-left, 0px)); bottom: calc(110px + var(--safe-b)); width: 128px; height: 128px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); touch-action: none; display: none; }
+.walk-ui .joy i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 6px 20px rgba(0,0,0,.35); transition: transform .08s; }
+.walk-ui .walk-keys { position: absolute; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; font-size: 12.5px; color: #fff;
+  background: rgba(12,15,20,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; transition: opacity 1s; }
+.walk-ui .walk-keys b { color: var(--copper); font-weight: 800; }
+.walk-ui .walk-keys.fade { opacity: 0; }
+#hud h3 .dim { font: 500 12.5px var(--sans); color: var(--muted); margin-left: 6px; }
+@media (pointer: coarse), (max-width: 860px) {
+  .walk-ui .joy { display: block; }
+  .walk-ui .walk-keys { white-space: normal; text-align: center; max-width: 80vw; bottom: calc(250px + var(--safe-b)); }
+}

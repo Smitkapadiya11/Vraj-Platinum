@@ -59,8 +59,10 @@ def gpu():
 
 
 def select_only(objs, active=None):
-    for o in vl.objects:
-        o.select_set(False)
+    vl.update()
+    for o in list(sc.objects):
+        if o is not None:
+            o.select_set(False)
     for o in objs:
         o.select_set(True)
     vl.objects.active = active or (objs[0] if objs else None)

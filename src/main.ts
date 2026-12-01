@@ -7,6 +7,7 @@ import { Ground } from './scene/Ground';
 import { Context } from './scene/Context';
 import { Trees } from './scene/Trees';
 import { Interior } from './scene/Interior';
+import { Walkthrough } from './scene/Walkthrough';
 import { RealView, type TourNode } from './scene/RealView';
 import { buildLandmarks } from './scene/Landmarks';
 import { PhotoOrbit, type Kind as PhotoKind } from './scene/PhotoOrbit';
@@ -30,6 +31,8 @@ const trees = new Trees(IS_MOBILE);
 world.scene.add(trees.group);
 world.scene.add(buildLandmarks());
 const interior = new Interior(world, $('#roomLabels'));
+const walk = new Walkthrough(world);
+walk.onRoom = () => { if (S.mode === 'interior' && walk.active) renderHud(); };
 const realView = new RealView(world);
 // photoreal orbit (pre-rendered Cycles frames); falls back to live 3D when the renders aren't deployed
 const orbit = new PhotoOrbit(document.body);
@@ -164,7 +167,7 @@ function renderDock() {
     const o = { h: world.hour };
     gsap.to(o, { h: target, duration: 1.8, ease: 'power2.inOut', onUpdate: () => setHour(o.h, false), onComplete: () => renderDock() });
   };
-  $('#resetCam').onclick = () => { stopTour(); if (S.mode === 'interior') interior.overview(); else if (S.mode === 'balcony') closeOverlayMode(); else goCampus(); };
+  $('#resetCam').onclick = () => { stopTour(); if (S.mode === 'interior') { if (walk.active) walk.place('door'); else interior.overview(); } else if (S.mode === 'balcony') closeOverlayMode(); else goCampus(); };
   $('#helpBtn').onclick = () => showGuide();
   d.classList.toggle('hidden', S.mode === 'balcony');
 }
@@ -336,7 +339,7 @@ function goCampus() {
   realView.close();
   context.clear.value = 40;
   if (S.mode === 'balcony') exitBalcony();
-  if (S.mode === 'interior') interior.close();
+  if (S.mode === 'interior') closeInside();
   Object.assign(S, { mode: 'campus', tower: null, floor: null, unit: null });
   campus.slice(null, null);
   campus.showFloorUnits(null, null);
@@ -350,7 +353,7 @@ function selectTower(tw: string, floor: number | null = null) {
   realView.close();
   context.clear.value = 40;
   if (S.mode === 'balcony') exitBalcony();
-  if (S.mode === 'interior') interior.close();
+  if (S.mode === 'interior') closeInside();
   Object.assign(S, { mode: 'tower', tower: tw, floor, unit: null });
   const best = floor ?? null;
   campus.slice(best ? tw : null, best);
@@ -424,7 +427,7 @@ realView.onNode = (id) => { tourAt = id; if (S.mode === 'balcony') { renderHud()
 async function openBalconyView(start = 'balcony') {
   stopTour();
   if (S.mode === 'balcony') { if (TOUR) realView.goNode(start); return; }
-  if (S.mode === 'interior') interior.close();
+  if (S.mode === 'interior') closeInside();
   balReturn = { unit: S.unit, tower: S.tower, floor: S.floor };
   S.mode = 'balcony';
   campus.slice(null, null);
@@ -459,7 +462,24 @@ function exitBalcony() {
   world.controls.enabled = true;
   $('#balFade').classList.remove('white', 'on');
 }
+function closeInside() {
+  if (walk.active) walk.close();
+  interior.close();
+}
+async function openWalk(at: 'door' | 'balcony' = 'door') {
+  stopTour();
+  if (S.mode === 'balcony') exitBalcony();
+  if (S.mode === 'interior') closeInside();
+  S.mode = 'interior';
+  renderAll();
+  renderHud('A', 0);
+  await walk.open((p) => { if (S.mode === 'interior' && !walk.room) renderHud('A', p); }, at);
+  if (S.mode !== 'interior' || !walk.active) return;
+  renderHud('A');
+  syncHash();
+}
 async function openInterior(type: 'A' | 'B' | 'C') {
+  if (type === 'A') return openWalk();
   stopTour();
   if (S.mode === 'balcony') exitBalcony();
   S.mode = 'interior';
@@ -472,7 +492,7 @@ async function openInterior(type: 'A' | 'B' | 'C') {
 function closeOverlayMode() {
   const wasBalcony = S.mode === 'balcony';
   if (wasBalcony) exitBalcony();
-  if (S.mode === 'interior') interior.close();
+  if (S.mode === 'interior') closeInside();
   context.clear.value = 40;
   if (wasBalcony && balReturn) { S.unit = balReturn.unit; S.tower = balReturn.tower; S.floor = balReturn.floor; }
   balReturn = null;
@@ -482,7 +502,7 @@ function closeOverlayMode() {
   goCampus();
 }
 
-function renderHud(type?: string) {
+function renderHud(type?: string, progress?: number) {
   const h = $('#hud'), chips = $('#chips');
   document.body.classList.toggle('bal', S.mode === 'balcony');
   document.body.classList.toggle('interior', S.mode === 'interior');
@@ -500,6 +520,22 @@ function renderHud(type?: string) {
     chips.innerHTML = `<button class="chip" id="gyro">📱 ${t('movePhone')}</button>`;
     const gy = document.getElementById('gyro');
     if (gy) gy.onclick = async () => { const ok = await realView.enableGyro(); gy.classList.toggle('on', ok); toast(ok ? t('movePhone') : t('gyroNo')); };
+    $('#hudX').onclick = () => closeOverlayMode();
+    return;
+  }
+  if (S.mode === 'interior' && walk.active) {
+    const r = walk.room;
+    h.classList.remove('hidden');
+    chips.classList.remove('hidden');
+    const loading = progress !== undefined && !r;
+    h.innerHTML = `<div><div class="eyebrow">${t('walkTitle')} · Type A</div><h3>${loading ? t('walkLoading') + ` ${Math.round((progress || 0) * 100)}%` : r ? room(r.name) : t('sampleFlat')}${r?.dim ? ` <small class="dim">${r.dim}</small>` : ''}</h3>
+      <small>${t('walkNote')}</small></div>
+      <button class="btn sm exitb" id="hudX">✕ ${t('close')}</button>`;
+    const P = PLANS.A;
+    chips.innerHTML = `<button class="chip" id="wBal">🌇 ${t('toBalcony')}</button><button class="chip" id="wDoor">${t('toDoor')}</button>` + P.rooms.filter((q) => q.dim && q.id !== 'balcony').map((q) => `<button class="chip${r?.id === q.id ? ' on' : ''}" data-r="${q.id}">${room(q.name)}</button>`).join('');
+    chips.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => (b.onclick = () => walk.goRoom(b.dataset.r!)));
+    $('#wBal').onclick = () => walk.place('balcony');
+    $('#wDoor').onclick = () => walk.place('door');
     $('#hudX').onclick = () => closeOverlayMode();
     return;
   }
@@ -817,7 +853,7 @@ function openSampleFlat() {
       <div class="thumbs">${SAMPLE_FLAT.stills.map((s) => `<img loading="lazy" src="${s}" alt="Sample flat">`).join('')}</div>
     </div>
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
-      <button class="btn primary" id="sf3d">${icon('cube')}${t('interior3d')} · Type A</button>
+      <button class="btn primary" id="sf3d">${icon('cube')}${t('walkIn')} · Type A</button>
       <button class="btn" data-ty="B">${t('interior3d')} · Type B</button>
       <button class="btn" data-ty="C">${t('interior3d')} · Type C</button>
       <a class="btn" href="${waLink(undefined, ' I would like to visit the sample flat.')}" target="_blank" rel="noopener">${icon('wa')}Book a site visit</a>
@@ -1052,13 +1088,14 @@ function syncHash() {
   if (S.floor) h += `/${S.floor}`;
   if (S.unit) h += `/${S.unit}`;
   if (S.mode === 'balcony') h = tourAt === 'balcony' ? '#/balcony' : `#/balcony/${tourAt}`;
-  if (S.mode === 'interior') h += '/interior';
+  if (S.mode === 'interior') h = walk.active ? '#/walk' : h + '/interior';
   if (location.hash !== h) history.replaceState(null, '', h);
 }
 function route() {
   const p = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (p[0] === 'balcony') { openBalconyView(p[1] || 'balcony'); return; }
   if (p[0] === 'tour') { droneTour(); return; }
+  if (p[0] === 'walk') { openWalk(p[1] === 'balcony' ? 'balcony' : 'door'); return; }
   if (p[0] === 'tower' && p[1] && TOWERS.includes(p[1])) {
     const f = p[2] ? +p[2] : null;
     if (p[3] && UNIT_BY_ID.has(p[3])) {
@@ -1081,4 +1118,4 @@ document.documentElement.lang = getLang();
 setHour(10); // morning sun on the road (east) and garden (south) faces the default views look at
 renderAll();
 world.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Graphics paused — tap to reload'); setTimeout(() => location.reload(), 1500); });
-(window as unknown as { vp: unknown }).vp = { world, campus, ground, context, trees, S, droneTour, stopTour, selectUnit, openBalconyView, openInterior, showGuide, goCampus, setHour, selectTower, selectFloor };
+(window as unknown as { vp: unknown }).vp = { walk, openWalk, world, campus, ground, context, trees, S, droneTour, stopTour, selectUnit, openBalconyView, openInterior, showGuide, goCampus, setHour, selectTower, selectFloor };
