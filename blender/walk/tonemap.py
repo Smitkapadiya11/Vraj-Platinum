@@ -3,6 +3,8 @@
 import sys, os, glob
 import bpy
 from PIL import Image
+import numpy as np
+from scipy import ndimage
 src, dst = sys.argv[1], sys.argv[2]
 exp = float(sys.argv[3]) if len(sys.argv) > 3 else 0.75
 look = sys.argv[4] if len(sys.argv) > 4 else 'None'
@@ -19,6 +21,14 @@ for p in sorted(glob.glob(os.path.join(src, 'lm_*.exr'))):
     png = f'/tmp/{n}_tm.png'
     im.save_render(png, scene=sc)
     pil = Image.open(png).convert('RGB')
+    # fill the unbaked gutter around every UV island with its nearest baked texel, so mipmaps and
+    # filtering never pull black into the seams (no dark dashed lines along wall edges)
+    arr = np.asarray(pil)
+    empty = arr.max(axis=2) < 4
+    if empty.any() and not empty.all():
+        idx = ndimage.distance_transform_edt(empty, return_distances=False, return_indices=True)
+        arr = arr[idx[0], idx[1]]
+        pil = Image.fromarray(arr)
     pil.save(os.path.join(dst, n + '.webp'), quality=88, method=5)
     pil.resize((pil.width // 2, pil.height // 2), Image.LANCZOS).save(os.path.join(dst, n + '_m.webp'), quality=85, method=5)
     print(n, pil.size, os.path.getsize(os.path.join(dst, n + '.webp')) // 1024, 'KB')

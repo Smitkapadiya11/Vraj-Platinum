@@ -557,7 +557,8 @@ body.walking { overscroll-behavior: none; touch-action: none; }
   .walk-ui .joy { display: block; }
   .w-btn { height: 38px; padding: 0 12px; font-size: 12.5px; }
   .w-btn span { display: none; }
-  .w-btn#wRooms span, .w-enq { display: inline; }
+  .w-btn#wRooms span { display: inline; }
+  .w-enq { display: inline-flex; }
   .w-room { padding: 7px 12px 8px; } .w-room b { font-size: 16px; } .w-room small { font-size: 8.5px; }
   .w-mini { width: 150px; height: 90px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .walk-ui .walk-keys { white-space: normal; text-align: center; max-width: 52%; font-size: 12px; bottom: auto; top: 50%; transform: translate(-50%, -50%); }
