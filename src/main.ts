@@ -32,6 +32,18 @@ world.scene.add(trees.group);
 world.scene.add(buildLandmarks());
 const interior = new Interior(world, $('#roomLabels'));
 const walk = new Walkthrough(world);
+// photoreal room photos (Higgsfield, from the walkthrough renders): /walk/photo/index.json -> { living: ['living.jpg', ...], ... }
+const PHOTO_KEY: Record<string, string> = { living: 'living', kitchen: 'kitchen', bed2: 'master', bed1: 'bedroom', roadbalcony: 'balcony' };
+let walkPhotos: Record<string, string[]> = {};
+fetch(`/walk/photo/index.json?v=${__BUILD__}`).then((r) => (r.ok ? r.json() : {})).then((j) => (walkPhotos = j)).catch(() => {});
+function openWalkPhotos(key: string, title: string) {
+  const list = walkPhotos[key] || [];
+  if (!list.length) return;
+  openModal(`<div class="eyebrow">📸 Photoreal view</div><h2>${title}</h2>
+    <div class="gal">${list.map((f) => `<figure data-s="/walk/photo/${f}"><img loading="lazy" src="/walk/photo/${f}" alt="${title}, photoreal view"></figure>`).join('')}</div>
+    <p class="note">Photoreal visualisation of this 3D sample flat (AI-enhanced from the walkthrough render). Finishes are indicative.</p>`);
+  $('#sheet').querySelectorAll<HTMLElement>('figure').forEach((f) => (f.onclick = () => lightbox(f.dataset.s!, title)));
+}
 walk.onRoom = () => { if (S.mode === 'interior' && walk.active) renderHud(); };
 const realView = new RealView(world);
 // photoreal orbit (pre-rendered Cycles frames); falls back to live 3D when the renders aren't deployed
@@ -532,9 +544,12 @@ function renderHud(type?: string, progress?: number) {
       <small>${t('walkNote')}</small></div>
       <button class="btn sm exitb" id="hudX">✕ ${t('close')}</button>`;
     const P = PLANS.A;
-    chips.innerHTML = `<button class="chip" id="wBal">🌇 ${t('toBalcony')}</button><button class="chip" id="wDoor">${t('toDoor')}</button>` + P.rooms.filter((q) => q.dim && q.id !== 'balcony').map((q) => `<button class="chip${r?.id === q.id ? ' on' : ''}" data-r="${q.id}">${room(q.name)}</button>`).join('');
+    const pk = r ? PHOTO_KEY[r.id] : undefined;
+    chips.innerHTML = (pk && walkPhotos[pk]?.length ? `<button class="chip on" id="wPhoto">📸 Photoreal photo</button>` : '') + `<button class="chip" id="wBal">🌇 ${t('toBalcony')}</button><button class="chip" id="wDoor">${t('toDoor')}</button>` + P.rooms.filter((q) => q.dim && q.id !== 'balcony').map((q) => `<button class="chip${r?.id === q.id ? ' on' : ''}" data-r="${q.id}">${room(q.name)}</button>`).join('');
     chips.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => (b.onclick = () => walk.goRoom(b.dataset.r!)));
     $('#wBal').onclick = () => walk.place('balcony');
+    const wp = document.getElementById('wPhoto');
+    if (wp && pk && r) wp.onclick = () => openWalkPhotos(pk, room(r.name));
     $('#wDoor').onclick = () => walk.place('door');
     $('#hudX').onclick = () => closeOverlayMode();
     return;
