@@ -566,3 +566,6 @@ body.walking { overscroll-behavior: none; touch-action: none; }
 }
 html.walk-land, html.walk-land body { overflow: hidden; }
 html.walk-land .walk-ui { position: fixed; }
+
+.w-load.fail span { color: #fff; font-size: 13px; }
+.w-retry { margin-left: 8px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #f3d2ae, var(--copper)); color: #1a1009; font-weight: 600; cursor: pointer; pointer-events: auto; }

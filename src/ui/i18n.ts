@@ -19,6 +19,8 @@ const D = {
   walkIn: ['Walk inside', 'અંદર ચાલો', 'अंदर चलें'],
   walkTitle: ['Walk the sample flat', 'સેમ્પલ ફ્લેટમાં ચાલો', 'सैंपल फ्लैट में चलें'],
   walkNote: ['Furnished like the real Vraj Platinum sample flat · light rendered in 3D · real 14th-floor view', 'અસલ સેમ્પલ ફ્લેટ જેવું ફર્નિચર · 3D લાઇટિંગ · 14મા માળનો અસલ વ્યૂ', 'असली सैंपल फ्लैट जैसा फर्नीचर · 3D लाइटिंग · 14वीं मंज़िल का असली व्यू'],
+  wLoadFail: ['The connection dropped.', 'કનેક્શન તૂટી ગયું.', 'कनेक्शन टूट गया।'],
+  wRetry: ['Try again', 'ફરી પ્રયત્ન કરો', 'फिर कोशिश करें'],
   walkLoading: ['Opening the sample flat…', 'સેમ્પલ ફ્લેટ ખુલી રહ્યો છે…', 'सैंपल फ्लैट खुल रहा है…'],
   toBalcony: ['Step onto the balcony', 'બાલ્કનીમાં જાઓ', 'बालकनी में जाएँ'],
   toDoor: ['Back to the entrance', 'પ્રવેશ પર પાછા', 'प्रवेश पर वापस'],

@@ -50,7 +50,7 @@ walk.hooks = {
   hasPhoto: (id) => !!(PHOTO_KEY[id] && walkPhotos[PHOTO_KEY[id]]?.length),
   openPhoto: (id, title) => openWalkPhotos(PHOTO_KEY[id], title),
   enquireHref: () => waLink(undefined, ' I just walked through the Vraj Platinum sample flat in 3D and would like details.'),
-  t: (k) => ({ clickLook: t('wClickLook'), rooms: t('wRooms'), balcony: t('wBalcony'), entrance: t('wEntrance'), exit: t('close'), enquire: t('enquire'), photo: t('wPhoto'),
+  t: (k) => ({ loadFail: t('wLoadFail'), retry: t('wRetry'), clickLook: t('wClickLook'), rooms: t('wRooms'), balcony: t('wBalcony'), entrance: t('wEntrance'), exit: t('close'), enquire: t('enquire'), photo: t('wPhoto'),
     loading: t('walkLoading'), hintDesk: t('wHintDesk'), hintTouch: t('wHintTouch'), title: `${t('walkTitle')} · Type A` }[k]),
 };
 const realView = new RealView(world);

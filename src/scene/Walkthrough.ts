@@ -17,7 +17,7 @@ type Box = [number, number, number, number];          // three-space x0, x1, z0,
 type Room = { id: string; name: string; dim?: string; rect: [number, number, number, number] };
 type RoomsJson = { rooms: Room[]; spawn: number[]; spawnLook: number[]; balcony: number[]; balconyLook: number[] };
 
-export type WalkText = 'clickLook' | 'rooms' | 'balcony' | 'entrance' | 'exit' | 'enquire' | 'photo' | 'loading' | 'hintDesk' | 'hintTouch' | 'title';
+export type WalkText = 'clickLook' | 'rooms' | 'balcony' | 'entrance' | 'exit' | 'enquire' | 'photo' | 'loading' | 'hintDesk' | 'hintTouch' | 'title' | 'loadFail' | 'retry';
 export type WalkHooks = {
   label: (name: string) => string;
   onExit: () => void;
@@ -32,6 +32,16 @@ const EYE = 1.56;
 const R = 0.22;               // body radius (m)
 const CELL = 0.1;             // nav-grid cell (m)
 const WALK = 1.35, RUN = 2.5; // m/s
+
+/** flaky mobile networks: try a download up to 4 times (0.6 s, 1.5 s, 3 s apart) before giving up */
+async function retry<T>(f: (bust: string) => Promise<T>, n = 4, stallMs = 45000): Promise<T> {
+  for (let k = 0; ; k++) {
+    try {
+      // a stalled download (no error, no data) counts as a failure too
+      return await Promise.race([f(k ? `&r=${k}${Date.now() % 1000}` : ''), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('stalled')), stallMs))]);
+    } catch (e) { console.warn("[walk] download failed, attempt", k + 1, String((e as Error)?.message ?? (e as Event)?.type ?? e)); if (k >= n - 1) throw e; await new Promise((r) => setTimeout(r, [600, 1500, 3000][k] ?? 3000)); }
+  }
+}
 
 export class Walkthrough {
   scene = new THREE.Scene();
@@ -76,8 +86,8 @@ export class Walkthrough {
     this.loaded = (async () => {
       const v = `?v=${__BUILD__}`;
       const [rj, cj] = await Promise.all([
-        fetch(`${BASE}/rooms.json${v}`).then((r) => r.json()) as Promise<RoomsJson>,
-        fetch(`${BASE}/colliders.json${v}`).then((r) => r.json()) as Promise<[number, number, number, number, string][]>,
+        retry((b) => fetch(`${BASE}/rooms.json${v}${b}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })) as Promise<RoomsJson>,
+        retry((b) => fetch(`${BASE}/colliders.json${v}${b}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })) as Promise<[number, number, number, number, string][]>,
       ]);
       this.data = rj;
       this.rooms = rj.rooms;
@@ -86,7 +96,7 @@ export class Walkthrough {
 
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
-      const gltf = await loader.loadAsync(`${BASE}/walk.glb${v}`, (e) => e.total && onProgress?.(0.2 * e.loaded / e.total));
+      const gltf = await retry((b) => loader.loadAsync(`${BASE}/walk.glb${v}${b}`, (e) => e.total && onProgress?.(0.2 * e.loaded / e.total)));
       const tl = new THREE.TextureLoader();
       const suffix = IS_MOBILE ? '_m' : '';
       const names = new Set<string>();
@@ -95,7 +105,7 @@ export class Walkthrough {
       let done = 0;
       const aniso = Math.min(IS_MOBILE ? 4 : 8, this.world.renderer.capabilities.getMaxAnisotropy());
       await Promise.all([...names].map(async (n) => {
-        const t = await tl.loadAsync(`${BASE}/${n}${suffix}.webp${v}`);
+        const t = await retry((b) => tl.loadAsync(`${BASE}/${n}${suffix}.webp${v}${b}`));
         t.colorSpace = THREE.SRGBColorSpace;
         t.flipY = false;
         t.anisotropy = aniso;
@@ -114,7 +124,7 @@ export class Walkthrough {
       });
       this.scene.add(gltf.scene);
 
-      const view = await tl.loadAsync(`${BASE}/view${suffix}.jpg${v}`);
+      const view = await retry((b) => tl.loadAsync(`${BASE}/view${suffix}.jpg${v}${b}`));
       view.colorSpace = THREE.SRGBColorSpace;
       view.mapping = THREE.EquirectangularReflectionMapping;
       this.scene.background = view;
@@ -326,7 +336,13 @@ export class Walkthrough {
     this.dpr = this.dprMax;
     this.buildUi();
     this.fit();
-    await this.load((p) => { onProgress?.(p); this.setLoading(p); });
+    try {
+      await this.load((p) => { onProgress?.(p); this.setLoading(p); });
+    } catch {
+      this.loaded = undefined;
+      this.loadFailed();
+      return;
+    }
     if (!this.active) return;
     this.place(at);
     this.ready = true;
@@ -490,6 +506,23 @@ export class Walkthrough {
     return false;
   }
   private hideList() { const l = this.ui?.querySelector('.w-list') as HTMLElement | null; if (l) l.hidden = true; }
+
+  /** the network dropped the flat: say so plainly and offer one tap to try again */
+  private loadFailed() {
+    const el = this.ui?.querySelector('.w-load') as HTMLElement | null;
+    if (!el || !this.hooks) return;
+    const H = this.hooks;
+    el.classList.add('fail');
+    (el.querySelector('span') as HTMLElement).innerHTML = `${H.t('loadFail')} <button class="w-retry">${H.t('retry')}</button>`;
+    (el.querySelector('.w-retry') as HTMLElement).onclick = () => {
+      el.classList.remove('fail');
+      (el.querySelector('span') as HTMLElement).textContent = '0%';
+      this.load((p) => this.setLoading(p)).then(() => {
+        if (!this.active) return;
+        this.place('door'); this.ready = true; this.setLoading(1); this.bindInput();
+      }).catch(() => { this.loaded = undefined; this.loadFailed(); });
+    };
+  }
 
   private setLoading(p: number) {
     const el = this.ui?.querySelector('.w-load') as HTMLElement | null;
