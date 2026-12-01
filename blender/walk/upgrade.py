@@ -575,6 +575,39 @@ for o in bpy.data.objects:
         o.data.energy *= 1.25
 LOG.append('main door, exposure')
 
+
+# ------------------------------------------------------------------ 8e. lighting: late-afternoon sun through the balcony, soft warm interior
+# Real flats are lit by the window, not by flat ceiling panels: a low warm sun rakes across the living floor,
+# the view-sky fills the rooms cool, and warm 2900 K downlights/LEDs pool on the furniture.
+sun = bpy.data.objects.get('sun')
+if sun:
+    sun.data.energy = 20.0                               # strong late-afternoon sun: visible warm patches on the floor
+    sun.data.color = (1.0, 0.85, 0.66)
+    sun.data.angle = math.radians(1.4)                    # soft-edged sun patches
+    sun.rotation_euler = (math.radians(62), 0.0, math.radians(26))    # 28 deg above the horizon, raking in from the south-east
+for o in bpy.data.objects:
+    if o.type != 'LIGHT':
+        continue
+    if o.name.startswith('roomlight'):                   # flat ceiling fill -> gentle bounce only
+        o.data.energy *= 0.38
+        o.data.color = (1.0, 0.8, 0.6)
+    elif o.data.type == 'SPOT':                          # warmer downlights with soft edges
+        o.data.color = (1.0, 0.8, 0.58)
+        o.data.spot_blend = max(o.data.spot_blend, 0.6)
+        o.data.shadow_soft_size = max(o.data.shadow_soft_size, 0.05)
+        o.data.energy *= 0.75                            # daytime: downlights are warm accents, the sun leads
+wb = next((n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'BACKGROUND'), None)
+if wb:
+    wb.inputs['Strength'].default_value = 2.6           # brighter daylight from the real view
+# window glass lets the sun through cleanly (no caustic noise); on the web the glass is drawn separately
+for m in bpy.data.materials:
+    if m.name in ('glass', 'glass_b'):
+        m.use_nodes = True
+        nt = m.node_tree; nt.nodes.clear()
+        tr = nt.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs['Color'].default_value = (0.93, 0.96, 0.97, 1)
+        out = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(tr.outputs[0], out.inputs['Surface'])
+LOG.append('lighting')
+
 # ------------------------------------------------------------------ 9. dense meshes -> lighter (web friendly): decimate the big plant
 p = bpy.data.objects.get('plant15_ph')
 if p and len(p.data.polygons) > 40000:
