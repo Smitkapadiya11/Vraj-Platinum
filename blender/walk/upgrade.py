@@ -407,23 +407,23 @@ for o in bpy.data.objects:
         col.objects.link(a2)
         break
 remove(('coffee11',))
-for k, (x, y, r, h) in enumerate(((4.2, -0.62, 0.36, 0.42), (4.75, -0.35, 0.3, 0.36))):
+for k, (x, y, r, h) in enumerate(((4.25, -0.11, 0.3, 0.42), (4.8, 0.13, 0.24, 0.36))):   # slimmer nesting pair, 36 cm off the sofa
     cyl(f'w_ctable{k}_top', x, y, h - 0.03, h, r, WHITETOP, bevel=0.008)
     tube(f'w_ctable{k}_ring', [(x + 0.82 * r * math.cos(a), y + 0.82 * r * math.sin(a), 0.1) for a in [i * math.pi / 16 for i in range(32)]], 0.008, BLACKMETAL, closed=True)
     for j in range(3):
         a = j * 2 * math.pi / 3 + 0.3
         tube(f'w_ctable{k}_leg{j}', [(x + 0.82 * r * math.cos(a), y + 0.82 * r * math.sin(a), 0.0), (x + 0.82 * r * math.cos(a), y + 0.82 * r * math.sin(a), h - 0.03)], 0.01, BLACKMETAL)
 # decor on table
-cyl('w_bowl', 4.2, -0.62, 0.42, 0.5, 0.09, ORANGE, bevel=0.01)
+cyl('w_bowl', 4.25, -0.11, 0.42, 0.5, 0.08, ORANGE, bevel=0.01)
 remove(('lamp14',))
-lx, ly = 5.7, 1.95
+lx, ly = 5.7, -2.27     # south-east corner, reading light over the sofa (entrance and balcony route stay free)
 for j in range(3):
     a = j * 2 * math.pi / 3
-    tube(f'w_tripod{j}', [(lx + 0.28 * math.cos(a), ly + 0.28 * math.sin(a), 0), (lx, ly, 1.25)], 0.011, BLACKMETAL)
-sh = cone('w_spotlamp', 0.17, 0.12, 0.24, Matrix.Translation((lx - 0.05, ly - 0.05, 1.42)) @ Matrix.Rotation(math.radians(225), 4, 'Z') @ Matrix.Rotation(math.radians(70), 4, 'X'), BLACKMETAL)
+    tube(f'w_tripod{j}', [(lx + 0.22 * math.cos(a), ly + 0.22 * math.sin(a), 0), (lx, ly, 1.25)], 0.01, BLACKMETAL)
+sh = cone('w_spotlamp', 0.15, 0.11, 0.22, Matrix.Translation((lx - 0.05, ly + 0.05, 1.42)) @ Matrix.Rotation(math.radians(135), 4, 'Z') @ Matrix.Rotation(math.radians(70), 4, 'X'), BLACKMETAL)
 sol = sh.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 0.008
 remove(('rug12',))
-box('w_shag', 3.25, 5.45, -1.75, 0.15, 0.0, 0.018, SHAG, bevel=0.008)
+box('w_shag', 3.5, 5.32, -1.37, 0.47, 0.0, 0.018, SHAG, bevel=0.008)
 LOG.append('armchairs, tables, lamp, rug')
 
 # ------------------------------------------------------------------ 7. ceiling fan in living + master bedroom
@@ -478,7 +478,7 @@ for d in P['doors']:
 LOG.append(f'{nd} doors')
 
 # ------------------------------------------------------------------ 8b. keep the kitchen -> passage opening clear (counter stopped short of it)
-OPEN_Y0 = 0.50
+OPEN_Y0 = 0.30
 for o in list(bpy.data.objects):
     if not o.name.startswith('kitchen_run16') or o.type != 'MESH':
         continue
@@ -494,6 +494,57 @@ for o in list(bpy.data.objects):
                 wv.y = OPEN_Y0
                 v.co = inv @ wv
 LOG.append('kitchen opening cleared')
+
+
+# ------------------------------------------------------------------ 8d. roomier layout: real room sizes, slimmer furniture, 0.8 m+ walkways
+# The flat keeps its true dimensions. Furniture footprints come down to compact Indian-apartment sizes
+# (heights unchanged), and pieces move so every room is reachable on foot.
+def xform(prefixes, M):
+    objs = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and any(o.name.startswith(p) for p in prefixes)]
+    sel = set(objs)
+    n = 0
+    for o in objs:
+        if o.parent in sel:
+            continue
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        o.data.transform(o.matrix_world.inverted() @ M @ o.matrix_world)
+        n += 1
+    return n
+
+def fit(prefixes, sx, sy, ax, ay, dx=0.0, dy=0.0):
+    """scale footprint (x, y) about the anchor (ax, ay), then move by (dx, dy); heights stay real"""
+    M = Matrix.Translation((ax + dx, ay + dy, 0)) @ Matrix.Diagonal((sx, sy, 1.0, 1.0)) @ Matrix.Translation((-ax, -ay, 0))
+    return xform(prefixes, M)
+
+def move(prefixes, dx, dy):
+    return xform(prefixes, Matrix.Translation((dx, dy, 0)))
+
+# living: 1.9 m sofa (was 2.2); the seating group moves 25-30 cm toward the TV -> 0.9 m walkway behind it to the balcony door
+fit(('sofa3n', 'pillows_ph'), 0.86, 0.9, 4.41, -1.89, dy=0.30)
+# accent chairs: smaller, still against the east wall
+fit(('armchair10_ph',), 0.85, 0.85, 5.98, -0.72, dy=0.25)
+fit(('w_armchair2',), 0.85, 0.85, 5.98, 0.23, dy=0.25)
+# TV unit 2.1 m (was 2.4), clear of the main-door swing
+fit(('tvunit13',), 0.88, 1.0, 4.03, 2.39)
+# planter from the entrance to the south-east corner
+fit(('plant15_ph',), 0.85, 0.85, 5.755, 2.065, dx=5.70 - 5.755, dy=-1.42 - 2.065)
+# kitchen: tall store unit out, compact 4-seat dining tucked against the north wall
+remove(('store20',))
+fit(('dining419',), 0.85, 0.85, 1.15, 1.20, dx=1.23 - 1.15, dy=1.68 - 1.20)
+# master bedroom: queen bed (1.6 x 1.9), head on the south wall -> 0.65 m in front of the wardrobe
+fit(('bed4',), 0.78, 0.88, -2.30, -2.87)
+fit(('wardrobe7',), 1.0, 0.92, -2.68, 0.30)     # 55 cm deep shutters (was 60)
+fit(('nightstand5', 'nightstand6'), 0.85, 0.85, -2.30, -2.59)
+move(('nightstand5',), 0.33, 0.0)
+move(('nightstand6',), -0.30, 0.0)
+fit(('rug8',), 0.85, 0.9, -2.30, -0.72)
+# bedroom 1: queen bed, shifted west -> 0.6 m in front of the wardrobe
+fit(('bed0',), 0.78, 0.9, -3.55, 3.54, dx=-0.15)
+fit(('nightstand1', 'nightstand2'), 0.85, 0.85, -3.55, 3.26)
+move(('nightstand1',), 0.18, 0.0)
+move(('nightstand2',), -0.48, 0.0)
+LOG.append('roomier layout')
 
 # ------------------------------------------------------------------ 8c. metals read as brushed metal in a baked (diffuse-only) lightmap
 for m in bpy.data.materials:
