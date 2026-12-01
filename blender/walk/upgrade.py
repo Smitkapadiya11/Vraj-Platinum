@@ -436,7 +436,7 @@ for nm, fx, fy in (('liv', 4.25, 0.2), ('mbr', -2.25, -1.2), ('br', -3.5, 2.0)):
         o.matrix_world = Matrix.Translation((fx, fy, H - 0.46)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(math.radians(8), 4, 'X')
 LOG.append('fans')
 
-# ------------------------------------------------------------------ 8. door leaves (flush oak doors, ajar) with handles at bedroom / toilet doors
+# ------------------------------------------------------------------ 8. door leaves: flush oak doors standing fully open against the wall
 import json
 P = json.load(open(os.path.join(REPO, 'src', 'data', 'plans.json')))['A']
 MPP = P['mpp']
@@ -445,24 +445,71 @@ ys = [r['r'][1] for r in P['rooms']] + [r['r'][3] for r in P['rooms']]
 CX, CY = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 Xf = lambda p: (p - CX) * MPP
 Yf = lambda p: -(p - CY) * MPP
+RECTS = []
+for r in P['rooms']:
+    x0, x1 = sorted((Xf(r['r'][0]), Xf(r['r'][2]))); y0, y1 = sorted((Yf(r['r'][1]), Yf(r['r'][3])))
+    RECTS.append((r['id'], x0, x1, y0, y1, (x1 - x0) * (y1 - y0)))
+def room_at(x, y):
+    hit = [r for r in RECTS if r[1] <= x <= r[2] and r[3] <= y <= r[4]]
+    return max(hit, key=lambda r: r[5]) if hit else None
 nd = 0
 for d in P['doors']:
     if d.get('open') or d.get('main') or d['w'] > 1.2:
         continue
     x, y, w = Xf(d['c'][0]), Yf(d['c'][1]), d['w']
-    ang = math.radians(100)
-    if d['o'] == 'v':   # wall along y: hinge at y - w/2, door swings into +x side
-        hx, hy = x, y - w / 2
-        o = box(f'w_door{nd}', 0, w - 0.02, -0.02, 0.02, 0.0, 2.1, DOORLEAF, bevel=0.004)
-        o.matrix_world = Matrix.Translation((hx, hy, 0)) @ Matrix.Rotation(math.pi / 2 - ang + math.pi / 2, 4, 'Z')
-    else:
-        hx, hy = x - w / 2, y
-        o = box(f'w_door{nd}', 0, w - 0.02, -0.02, 0.02, 0.0, 2.1, DOORLEAF, bevel=0.004)
-        o.matrix_world = Matrix.Translation((hx, hy, 0)) @ Matrix.Rotation(-ang, 4, 'Z')
-    hdl = box(f'w_doorh{nd}', w - 0.12, w - 0.1, -0.035, 0.035, 0.95, 1.15, HANDLE, bevel=0.004)
-    hdl.matrix_world = o.matrix_world.copy()
+    if d['o'] == 'v':   # wall runs along y; leaf swings to +x or -x (into the larger room)
+        a_, b_ = room_at(x + 0.4, y), room_at(x - 0.4, y)
+        sgn = 1 if (a_ and (not b_ or a_[5] >= b_[5])) else -1
+        hx, hy = x, y - w / 2 + 0.02
+        rot = 0.0 if sgn > 0 else math.pi
+        hx += 0.0
+        hy_off = 0.03
+        mtx = Matrix.Translation((hx, hy + hy_off, 0)) @ Matrix.Rotation(rot, 4, 'Z')
+    else:               # wall runs along x; leaf swings to +y or -y
+        a_, b_ = room_at(x, y + 0.4), room_at(x, y - 0.4)
+        sgn = 1 if (a_ and (not b_ or a_[5] >= b_[5])) else -1
+        hx, hy = x - w / 2 + 0.02, y
+        mtx = Matrix.Translation((hx + 0.03, hy, 0)) @ Matrix.Rotation(math.pi / 2 * sgn, 4, 'Z')
+    o = box(f'w_door{nd}', 0, w - 0.06, -0.02, 0.02, 0.0, 2.1, DOORLEAF, bevel=0.004)
+    o.matrix_world = mtx
+    hdl = box(f'w_doorh{nd}', w - 0.16, w - 0.13, -0.035, 0.035, 0.95, 1.15, HANDLE, bevel=0.004)
+    hdl.matrix_world = mtx.copy()
     nd += 1
 LOG.append(f'{nd} doors')
+
+# ------------------------------------------------------------------ 8b. keep the kitchen -> passage opening clear (counter stopped short of it)
+OPEN_Y0 = 0.50
+for o in list(bpy.data.objects):
+    if not o.name.startswith('kitchen_run16') or o.type != 'MESH':
+        continue
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    if min(v.y for v in vs) >= OPEN_Y0 - 0.01:
+        bpy.data.objects.remove(o)
+        continue
+    if max(v.y for v in vs) > OPEN_Y0:
+        inv = o.matrix_world.inverted()
+        for v in o.data.vertices:
+            wv = o.matrix_world @ v.co
+            if wv.y > OPEN_Y0:
+                wv.y = OPEN_Y0
+                v.co = inv @ wv
+LOG.append('kitchen opening cleared')
+
+# ------------------------------------------------------------------ 8c. metals read as brushed metal in a baked (diffuse-only) lightmap
+for m in bpy.data.materials:
+    if not m.use_nodes:
+        continue
+    b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if not b or b.inputs['Metallic'].is_linked or b.inputs['Metallic'].default_value < 0.5:
+        continue
+    c = b.inputs['Base Color'].default_value
+    lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    b.inputs['Metallic'].default_value = 0.0
+    if lum > 0.05:       # chrome / steel / brass: lighter diffuse stand-in
+        b.inputs['Base Color'].default_value = (min(1, c[0] * 0.9 + 0.08), min(1, c[1] * 0.9 + 0.08), min(1, c[2] * 0.9 + 0.08), 1)
+    else:                # black powder-coat
+        b.inputs['Base Color'].default_value = (0.035, 0.035, 0.035, 1)
+LOG.append('metals adjusted for bake')
 
 remove(('hanging_picture_frame',))
 MAINDOOR = mat('w_maindoor', '#6B4A33', 0.4)

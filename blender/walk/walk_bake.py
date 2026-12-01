@@ -176,6 +176,9 @@ try:
         return 230
 
     BUDGET = (RES * RES) * 0.5   # usable texels after packing waste + margins
+    # dense decorative plants get their own small atlas so they don't eat the living-room texels
+    plants = [o for o in rest if 'plant' in o.name.lower() or 'archplant' in o.name.lower()]
+    rest = [o for o in rest if o not in plants]
     groups, cur, used = [], [], 0.0
     rest.sort(key=lambda o: (density(o) < 150, bbox(o)[0], bbox(o)[2]))   # shell last, spatially ordered
     for o in rest:
@@ -185,6 +188,11 @@ try:
         cur.append(o); used += need
     if cur:
         groups.append(cur)
+    if plants:
+        groups.append(plants)
+    gres = [RES] * len(groups)
+    if plants:
+        gres[-1] = max(1024, RES // 2)
     if QUICK:
         groups = groups[:1]
     state['groups'] = [len(gp) for gp in groups]
@@ -216,7 +224,8 @@ try:
         bpy.ops.uv.pack_islands(rotate=True, margin=0.0015)
         bpy.ops.object.mode_set(mode='OBJECT')
 
-        img = bpy.data.images.new(f'lm_{gi}', RES, RES, float_buffer=True, alpha=False)
+        R_ = gres[gi]
+        img = bpy.data.images.new(f'lm_{gi}', R_, R_, float_buffer=True, alpha=False)
         nodes = []
         for m in me.materials:
             if not m:
@@ -233,7 +242,7 @@ try:
         img.file_format = 'OPEN_EXR'
         img.save()
         # albedo for the denoiser (fast)
-        alb = bpy.data.images.new(f'lm_{gi}_alb', RES, RES, float_buffer=True, alpha=False)
+        alb = bpy.data.images.new(f'lm_{gi}_alb', R_, R_, float_buffer=True, alpha=False)
         for m, t in nodes:
             t.image = alb
         sc.cycles.samples = 8
