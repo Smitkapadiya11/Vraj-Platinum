@@ -100,7 +100,7 @@
   {
    "key": "bedroom",
    "room": "bed1",
-   "label": "Bedroom 2",
+   "label": "Bedroom",
    "pos": [
     -2.6,
     0.7,
@@ -126,6 +126,182 @@
     2.6,
     -8.5,
     1.05
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "balcony_b",
+   "room": "roadbalcony",
+   "label": "From the balcony, looking in",
+   "pos": [
+    4.0,
+    -3.6,
+    1.5
+   ],
+   "target": [
+    4.3,
+    0.5,
+    1.1
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "bedroom_c",
+   "room": "bed1",
+   "label": "Bedroom \u00b7 bed",
+   "pos": [
+    -3.7,
+    1.0,
+    1.6
+   ],
+   "target": [
+    -3.7,
+    3.6,
+    0.7
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "bedroom_b",
+   "room": "bed1",
+   "label": "Bedroom \u00b7 wardrobe",
+   "pos": [
+    -5.0,
+    0.8,
+    1.5
+   ],
+   "target": [
+    -1.8,
+    1.6,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "master_d",
+   "room": "bed2",
+   "label": "Master bedroom \u00b7 bed",
+   "pos": [
+    -2.3,
+    -0.5,
+    1.6
+   ],
+   "target": [
+    -2.3,
+    -2.9,
+    0.7
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "master_c",
+   "room": "bed2",
+   "label": "Master bedroom \u00b7 wardrobe",
+   "pos": [
+    -3.8,
+    -2.4,
+    1.5
+   ],
+   "target": [
+    -1.0,
+    0.0,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "pass_b",
+   "room": "pass",
+   "label": "Passage \u00b7 master bedroom door",
+   "pos": [
+    -0.95,
+    1.15,
+    1.5
+   ],
+   "target": [
+    -0.95,
+    -1.0,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "pass_a",
+   "room": "pass",
+   "label": "Passage",
+   "pos": [
+    0.1,
+    1.1,
+    1.5
+   ],
+   "target": [
+    -1.9,
+    0.8,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "kitchen_c",
+   "room": "kitchen",
+   "label": "Dining & living from the passage",
+   "pos": [
+    -0.1,
+    1.1,
+    1.5
+   ],
+   "target": [
+    2.6,
+    0.0,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "living_e",
+   "room": "living",
+   "label": "Living room \u00b7 seating",
+   "pos": [
+    2.8,
+    0.3,
+    1.5
+   ],
+   "target": [
+    6.0,
+    -0.8,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "living_d",
+   "room": "living",
+   "label": "Living room \u00b7 balcony side",
+   "pos": [
+    4.3,
+    1.6,
+    1.5
+   ],
+   "target": [
+    4.3,
+    -2.8,
+    0.9
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "living_c",
+   "room": "living",
+   "label": "Living room \u00b7 TV & entrance",
+   "pos": [
+    3.0,
+    -2.3,
+    1.5
+   ],
+   "target": [
+    5.6,
+    2.3,
+    1.0
    ],
    "hfov": 90
   }

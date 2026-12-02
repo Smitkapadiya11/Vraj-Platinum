@@ -83,6 +83,7 @@ export class Walkthrough {
   private proj?: PhotoProjector;
   private realIdx = -1;
   private realPhase: 'off' | 'walk' | 'glide' | 'show' = 'off';
+  private realShow = true;   // false: just arrive at the photo pose (room list) and keep walking
   private glide?: { p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Quaternion; q1: THREE.Quaternion; f0: number; f1: number; t: number; dur: number };
 
   constructor(private world: World) {
@@ -450,6 +451,9 @@ export class Walkthrough {
 
   /** Walk (path-finding) to a good open spot in a room and face across it. */
   goRoom(id: string) {
+    // rooms with a photoreal spot: walk to it and settle into its exact framing — the most photographic view of the room
+    const si = this.real.findIndex((s) => s.room === id);
+    if (si >= 0) { this.startReal(si, false); return; }
     const r = this.rooms.find((x) => x.id === id);
     if (!r || !this.clear) return;
     const a = this.cellOf(r.rect[0] + 0.15, -r.rect[3] + 0.15), b = this.cellOf(r.rect[1] - 0.15, -r.rect[2] - 0.15);
@@ -485,7 +489,7 @@ export class Walkthrough {
       <div class="w-top">
         <div class="w-room"><small>${H.t('title')}</small><b id="wRoom">${H.label('Living Room')}</b><span id="wDim"></span></div>
         <div class="w-btns">
-          <button class="w-btn w-realbtn" id="wPhoto" hidden>✨ <span>${H.t('photo')}</span></button>
+          <button class="w-btn w-realbtn" id="wPhoto" hidden>📸 <span>${H.t('photo')}</span></button>
           <button class="w-btn" id="wBal">🌇 <span>${H.t('balcony')}</span></button>
           <button class="w-btn" id="wRooms">☰ <span>${H.t('rooms')}</span></button>
           <a class="w-btn w-enq" id="wEnq" target="_blank" rel="noopener">${H.t('enquire')}</a>
@@ -719,15 +723,16 @@ export class Walkthrough {
   }
 
   /** go to a photoreal spot: walk there through the flat, glide into the exact camera pose, then the photo fades in */
-  private startReal(i: number) {
+  private startReal(i: number, show = true) {
+    this.realShow = show;
     if (i < 0 || !this.real[i]) return;
     const s = this.real[i];
     this.realIdx = i;
     const img = this.ui!.querySelector('.w-real-img') as HTMLImageElement;
+    if (show) this.ui!.classList.add('w-realmode');
     const src = `${BASE}/real/${s.key}${IS_MOBILE ? '_m' : ''}.webp?v=${__BUILD__}`;
     if (!img.src.endsWith(src)) { img.classList.remove('in'); img.src = src; }
     (this.ui!.querySelector('.w-real-cap b') as HTMLElement).textContent = this.hooks!.label(s.label);
-    this.ui!.classList.add('w-realmode');
     this.keys.clear(); this.joy.set(0, 0); this.vel.set(0, 0);
     const tgt = new THREE.Vector2(s.pos[0], -s.pos[1]);
     const near = tgt.distanceTo(new THREE.Vector2(this.pos.x, this.pos.z)) < 1.2 || s.room === this.room?.id;
@@ -749,7 +754,7 @@ export class Walkthrough {
     const q1 = new THREE.Quaternion().setFromRotationMatrix(m);
     // match the photo's lens: 90° wide on a 16:9 frame, cropped like object-fit: cover
     const asp = this.camera.aspect, h = Math.tan(THREE.MathUtils.degToRad(s.hfov) / 2);
-    const f1 = THREE.MathUtils.radToDeg(2 * Math.atan(asp >= 16 / 9 ? h / asp : h / (16 / 9)));
+    const f1 = this.realShow ? THREE.MathUtils.radToDeg(2 * Math.atan(asp >= 16 / 9 ? h / asp : h / (16 / 9))) : this.camera.fov;
     const d = this.camera.position.distanceTo(p1);
     this.glide = { p0: this.camera.position.clone(), p1, q0: this.camera.quaternion.clone(), q1, f0: this.camera.fov, f1, t: 0, dur: THREE.MathUtils.clamp(0.9 + d * 0.5, 1.1, 2.6) };
     this.realPhase = 'glide';
@@ -767,6 +772,7 @@ export class Walkthrough {
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
       this.proj?.update(this.camera.position, this.real[this.realIdx]?.room);
+      if (g.t >= 1 && !this.realShow) { this.exitReal(); this.adapt(dt); return; }
       if (g.t >= 1) {
         this.realPhase = 'show';
         const ov = this.ui!.querySelector('.w-real') as HTMLElement, img = ov.querySelector('img') as HTMLImageElement;

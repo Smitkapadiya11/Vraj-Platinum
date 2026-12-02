@@ -28,7 +28,7 @@ const D = {
   wClickLook: ['Click to look around with the mouse', 'માઉસથી જોવા ક્લિક કરો', 'माउस से देखने के लिए क्लिक करें'],
   wBalcony: ['Balcony', 'બાલ્કની', 'बालकनी'],
   wEntrance: ['Entrance', 'પ્રવેશ', 'प्रवेश'],
-  wPhoto: ['Photoreal', 'ફોટોરિયલ', 'फ़ोटोरियल'],
+  wPhoto: ['Photo', 'ફોટો', 'फ़ोटो'],
   wRealNote: ['Photoreal view · AI-enhanced from this 3D flat · finishes indicative', 'ફોટોરિયલ વ્યૂ · આ 3D ફ્લેટ પરથી AI વડે · ફિનિશ સૂચક', 'फ़ोटोरियल व्यू · इसी 3D फ्लैट से AI द्वारा · फ़िनिश सांकेतिक'],
   wBack3d: ['Back to 3D', '3D માં પાછા', '3D में वापस'],
   wHintDesk: ['Move the <b>mouse</b> to look · <b>W A S D</b> to walk · <b>Shift</b> run · <b>click</b> the floor to walk there · <b>Esc</b> free the cursor', '<b>માઉસ</b> ફેરવી જુઓ · <b>W A S D</b> ચાલો · <b>Shift</b> ઝડપ · ફ્લોર પર <b>ક્લિક</b> કરી ત્યાં જાઓ · <b>Esc</b> કર્સર છોડો', '<b>माउस</b> घुमाकर देखें · <b>W A S D</b> चलें · <b>Shift</b> तेज़ · फ़र्श पर <b>क्लिक</b> करके वहाँ जाएँ · <b>Esc</b> कर्सर छोड़ें'],
