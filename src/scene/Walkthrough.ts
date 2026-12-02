@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PhotoProjector } from './PhotoProjector';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { World } from './World';
@@ -43,7 +44,7 @@ async function retry<T>(f: (bust: string) => Promise<T>, n = 4, stallMs = 45000)
   }
 }
 
-type RealSpot = { key: string; room: string; label: string; pos: [number, number, number]; target: [number, number, number]; hfov: number };
+type RealSpot = import('./PhotoProjector').RealSpot;
 
 export class Walkthrough {
   scene = new THREE.Scene();
@@ -79,6 +80,7 @@ export class Walkthrough {
   private plock = false;   // desktop pointer-lock mouse-look
   // ---- photoreal mode: AI-photographed views shot from exact walkthrough camera poses
   private real: RealSpot[] = [];
+  private proj?: PhotoProjector;
   private realIdx = -1;
   private realPhase: 'off' | 'walk' | 'glide' | 'show' = 'off';
   private glide?: { p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Quaternion; q1: THREE.Quaternion; f0: number; f1: number; t: number; dur: number };
@@ -98,7 +100,7 @@ export class Walkthrough {
       ]);
       this.data = rj;
       this.rooms = rj.rooms;
-      fetch(`${BASE}/real/index.json${v}`).then((r) => (r.ok ? r.json() : null)).then((j) => { this.real = j?.spots ?? []; this.roomChanged(); }).catch(() => {});
+      const realP = fetch(`${BASE}/real/index.json${v}`).then((r) => (r.ok ? r.json() : null)).then((j) => (j?.spots ?? []) as RealSpot[]).catch(() => [] as RealSpot[]);
       this.boxes = cj.map(([x0, x1, y0, y1]) => [x0, x1, -y1, -y0] as Box);
       this.buildNav();
 
@@ -120,17 +122,34 @@ export class Walkthrough {
         maps.set(n, t);
         onProgress?.(0.2 + 0.7 * (++done / names.size));
       }));
+      const lmMeshes: THREE.Mesh[] = [];
       gltf.scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const name = (mesh.material as THREE.Material).name;
-        if (name.startsWith('lm_')) mesh.material = new THREE.MeshBasicMaterial({ map: maps.get(name), toneMapped: false });
+        if (name.startsWith('lm_')) { mesh.material = new THREE.MeshBasicMaterial({ map: maps.get(name), toneMapped: false }); lmMeshes.push(mesh); }
         else if (name.startsWith('glass')) { mesh.material = new THREE.MeshBasicMaterial({ color: 0xd9e6ec, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); mesh.renderOrder = 3; }
         else if (name.startsWith('sheer')) { mesh.material = new THREE.MeshBasicMaterial({ color: 0xf6f3ee, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); mesh.renderOrder = 2; }
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
       });
       this.scene.add(gltf.scene);
+      gltf.scene.updateMatrixWorld(true);
+
+      // photoreal: project the AI photographs back onto the flat (falls back to the lightmaps where no photo sees)
+      this.real = await realP;
+      if (this.real.length) {
+        const pj = new PhotoProjector(this.world.renderer);
+        pj.setSpots(this.real);
+        await pj.loadImages(BASE, IS_MOBILE ? '_m' : '_p', v, tl, aniso);
+        pj.bakeDepth(lmMeshes);
+        for (const m of lmMeshes) {
+          const old = m.material as THREE.MeshBasicMaterial;
+          m.material = pj.material(old.map!);
+          old.dispose();
+        }
+        this.proj = pj;
+      }
 
       const view = await retry((b) => tl.loadAsync(`${BASE}/view${suffix}.jpg${v}${b}`));
       view.colorSpace = THREE.SRGBColorSpace;
@@ -747,6 +766,7 @@ export class Walkthrough {
       this.camera.fov = g.f0 + (g.f1 - g.f0) * e;
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
+      this.proj?.update(this.camera.position, this.real[this.realIdx]?.room);
       if (g.t >= 1) {
         this.realPhase = 'show';
         const ov = this.ui!.querySelector('.w-real') as HTMLElement, img = ov.querySelector('img') as HTMLImageElement;
@@ -878,6 +898,7 @@ export class Walkthrough {
     this.camera.position.set(this.pos.x, EYE + Math.sin(this.bob) * 0.013 * sp, this.pos.z);
     this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.bob * 0.5) * 0.003 * sp, 'YXZ');
     this.camera.updateMatrixWorld();
+    this.proj?.update(this.camera.position, this.room?.id);
     const by = -this.pos.z;
     const r = this.rooms.find((q) => this.pos.x >= q.rect[0] && this.pos.x <= q.rect[1] && by >= q.rect[2] && by <= q.rect[3]);
     if (r && r.id !== this.room?.id) { this.room = r; this.roomChanged(); }
