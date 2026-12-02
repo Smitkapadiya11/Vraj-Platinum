@@ -113,7 +113,7 @@ export class PhotoProjector {
             if (d < dd + 0.04 + 0.012 * d && facing > 0.04) {
               float ang = acos(clamp(dot(toC, toE), -1.0, 1.0));
               float edge = smoothstep(0.0, 0.06, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-              float w = edge * smoothstep(0.04, 0.35, facing) / (0.004 + ang * ang * ang) / (1.0 + 0.25 * d * d);
+              float a2 = ang * ang; float w = edge * smoothstep(0.04, 0.35, facing) / (0.0015 + a2 * a2) / (1.0 + 0.25 * d * d);
               acc += w * texture2D(pimg${k}, uv).rgb; ws += w;
             }
           }
