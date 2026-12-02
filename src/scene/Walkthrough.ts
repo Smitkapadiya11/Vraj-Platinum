@@ -17,7 +17,7 @@ type Box = [number, number, number, number];          // three-space x0, x1, z0,
 type Room = { id: string; name: string; dim?: string; rect: [number, number, number, number] };
 type RoomsJson = { rooms: Room[]; spawn: number[]; spawnLook: number[]; balcony: number[]; balconyLook: number[] };
 
-export type WalkText = 'clickLook' | 'rooms' | 'balcony' | 'entrance' | 'exit' | 'enquire' | 'photo' | 'loading' | 'hintDesk' | 'hintTouch' | 'title' | 'loadFail' | 'retry';
+export type WalkText = 'clickLook' | 'rooms' | 'balcony' | 'entrance' | 'exit' | 'enquire' | 'photo' | 'loading' | 'hintDesk' | 'hintTouch' | 'title' | 'loadFail' | 'retry' | 'realNote' | 'back3d';
 export type WalkHooks = {
   label: (name: string) => string;
   onExit: () => void;
@@ -42,6 +42,8 @@ async function retry<T>(f: (bust: string) => Promise<T>, n = 4, stallMs = 45000)
     } catch (e) { console.warn("[walk] download failed, attempt", k + 1, String((e as Error)?.message ?? (e as Event)?.type ?? e)); if (k >= n - 1) throw e; await new Promise((r) => setTimeout(r, [600, 1500, 3000][k] ?? 3000)); }
   }
 }
+
+type RealSpot = { key: string; room: string; label: string; pos: [number, number, number]; target: [number, number, number]; hfov: number };
 
 export class Walkthrough {
   scene = new THREE.Scene();
@@ -75,6 +77,11 @@ export class Walkthrough {
   private forced = false;
   private locked = false;
   private plock = false;   // desktop pointer-lock mouse-look
+  // ---- photoreal mode: AI-photographed views shot from exact walkthrough camera poses
+  private real: RealSpot[] = [];
+  private realIdx = -1;
+  private realPhase: 'off' | 'walk' | 'glide' | 'show' = 'off';
+  private glide?: { p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Quaternion; q1: THREE.Quaternion; f0: number; f1: number; t: number; dur: number };
 
   constructor(private world: World) {
     world.onTick((dt) => { if (this.active && this.ready) this.tick(Math.min(dt, 0.05)); });
@@ -91,6 +98,7 @@ export class Walkthrough {
       ]);
       this.data = rj;
       this.rooms = rj.rooms;
+      fetch(`${BASE}/real/index.json${v}`).then((r) => (r.ok ? r.json() : null)).then((j) => { this.real = j?.spots ?? []; this.roomChanged(); }).catch(() => {});
       this.boxes = cj.map(([x0, x1, y0, y1]) => [x0, x1, -y1, -y0] as Box);
       this.buildNav();
 
@@ -351,6 +359,7 @@ export class Walkthrough {
   }
 
   close() {
+    this.exitReal();
     const wasActive = this.active;
     this.active = false;
     this.ready = false;
@@ -457,7 +466,7 @@ export class Walkthrough {
       <div class="w-top">
         <div class="w-room"><small>${H.t('title')}</small><b id="wRoom">${H.label('Living Room')}</b><span id="wDim"></span></div>
         <div class="w-btns">
-          <button class="w-btn" id="wPhoto" hidden>📸 <span>${H.t('photo')}</span></button>
+          <button class="w-btn w-realbtn" id="wPhoto" hidden>✨ <span>${H.t('photo')}</span></button>
           <button class="w-btn" id="wBal">🌇 <span>${H.t('balcony')}</span></button>
           <button class="w-btn" id="wRooms">☰ <span>${H.t('rooms')}</span></button>
           <a class="w-btn w-enq" id="wEnq" target="_blank" rel="noopener">${H.t('enquire')}</a>
@@ -470,6 +479,15 @@ export class Walkthrough {
       <div class="w-cross" aria-hidden="true"></div>
       ${IS_MOBILE ? '' : `<div class="w-clickto">🖱️ ${H.t('clickLook')}</div>`}
       <div class="walk-keys">${IS_MOBILE ? H.t('hintTouch') : H.t('hintDesk')}</div>
+      <div class="w-real" aria-hidden="true">
+        <img class="w-real-img" alt="" decoding="async">
+        <div class="w-real-bar">
+          <button class="w-btn" id="wRealPrev" aria-label="Previous view">‹</button>
+          <div class="w-real-cap"><b></b><small>${H.t('realNote')}</small></div>
+          <button class="w-btn" id="wRealNext" aria-label="Next view">›</button>
+          <button class="w-btn" id="wReal3D">${H.t('back3d')}</button>
+        </div>
+      </div>
       <div class="w-load"><div class="w-load-in"><small>${H.t('title')}</small><b>${H.t('loading')}</b><i><em></em></i><span>0%</span></div></div>`;
     document.body.appendChild(ui);
     this.ui = ui;
@@ -477,7 +495,10 @@ export class Walkthrough {
     (ui.querySelector('#wEnq') as HTMLAnchorElement).href = H.enquireHref();
     (ui.querySelector('#wX') as HTMLElement).onclick = () => H.onExit();
     (ui.querySelector('#wBal') as HTMLElement).onclick = () => { this.hideList(); this.place('balcony'); };
-    (ui.querySelector('#wPhoto') as HTMLElement).onclick = () => { if (this.room) H.openPhoto(this.room.id, H.label(this.room.name)); };
+    (ui.querySelector('#wPhoto') as HTMLElement).onclick = () => { this.hideList(); if (document.pointerLockElement) document.exitPointerLock(); this.startReal(this.nearestSpot()); };
+    (ui.querySelector('#wRealPrev') as HTMLElement).onclick = () => this.stepReal(-1);
+    (ui.querySelector('#wRealNext') as HTMLElement).onclick = () => this.stepReal(1);
+    (ui.querySelector('#wReal3D') as HTMLElement).onclick = () => this.exitReal();
     const list = ui.querySelector('.w-list') as HTMLElement;
     (ui.querySelector('#wRooms') as HTMLElement).onclick = () => { list.hidden = !list.hidden; };
     this.mini.onclick = (e) => this.miniClick(e);
@@ -539,7 +560,7 @@ export class Walkthrough {
     if (n && r) n.textContent = H.label(r.name);
     if (d) d.textContent = r?.dim ?? '';
     const ph = this.ui?.querySelector('#wPhoto') as HTMLElement | null;
-    if (ph) ph.hidden = !(r && H.hasPhoto(r.id));
+    if (ph) ph.hidden = !this.real.length;
     this.ui?.querySelectorAll<HTMLElement>('.w-list [data-r]').forEach((b) => b.classList.toggle('on', b.dataset.r === r?.id));
   }
 
@@ -589,7 +610,8 @@ export class Walkthrough {
     on(window, 'keydown', (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,select')) return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { this.keys.add(k); this.path = []; e.preventDefault(); }
+      if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { if (k !== 'shift') this.exitReal(); this.keys.add(k); this.path = []; e.preventDefault(); }
+      if (k === 'escape' && this.realPhase !== 'off') { this.exitReal(); return; }
       if (k === 'escape' && !this.plock) this.hooks?.onExit();
     });
     on(window, 'keyup', (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase()));
@@ -603,6 +625,7 @@ export class Walkthrough {
     });
     on(document, 'mousemove', (e: MouseEvent) => {
       if (!this.plock) return;
+      if (this.realPhase !== 'off' && Math.abs(e.movementX) + Math.abs(e.movementY) > 6) this.exitReal();
       const s2 = 0.0021 * (this.camera.fov / 60);
       this.yawT -= e.movementX * s2;
       this.pitchT = THREE.MathUtils.clamp(this.pitchT - e.movementY * s2, -1.3, 1.3);
@@ -626,6 +649,7 @@ export class Walkthrough {
       const v = this.toView(e.clientX, e.clientY);
       const dx = v.x - look.x, dy = v.y - look.y;
       look.x = v.x; look.y = v.y; look.moved += Math.abs(dx) + Math.abs(dy);
+      if (this.realPhase !== 'off' && look.moved > 14) this.exitReal();
       const s = (IS_MOBILE ? 0.0058 : 0.0032) * (this.camera.fov / 60);
       this.yawT += dx * s;
       this.pitchT = THREE.MathUtils.clamp(this.pitchT + dy * s, -1.25, 1.25);
@@ -656,12 +680,104 @@ export class Walkthrough {
       this.joy.set(x, y);
       knob.style.transform = `translate(${x * rad * 0.55}px, ${y * rad * 0.55}px)`;
     };
-    on(joy, 'pointerdown', (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); jid = e.pointerId; joy.setPointerCapture(e.pointerId); joy.classList.add('on'); this.path = []; this.hideList(); jmove(e); });
+    on(joy, 'pointerdown', (e: PointerEvent) => { e.stopPropagation(); e.preventDefault(); this.exitReal(); jid = e.pointerId; joy.setPointerCapture(e.pointerId); joy.classList.add('on'); this.path = []; this.hideList(); jmove(e); });
     on(joy, 'pointermove', jmove);
     const jend = (e: PointerEvent) => { if (e.pointerId !== jid) return; jid = null; this.joy.set(0, 0); knob.style.transform = ''; joy.classList.remove('on'); };
     on(joy, 'pointerup', jend);
     on(joy, 'pointercancel', jend);
     setTimeout(() => this.ui?.querySelector('.walk-keys')?.classList.add('fade'), 8000);
+  }
+
+  // ================================================================ photoreal mode
+  private nearestSpot() {
+    if (!this.real.length) return -1;
+    let best = 0, bd = 1e9;
+    this.real.forEach((s, i) => {
+      const d = Math.hypot(s.pos[0] - this.pos.x, -s.pos[1] - this.pos.z) + (s.room === this.room?.id ? 0 : 6);
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+
+  /** go to a photoreal spot: walk there through the flat, glide into the exact camera pose, then the photo fades in */
+  private startReal(i: number) {
+    if (i < 0 || !this.real[i]) return;
+    const s = this.real[i];
+    this.realIdx = i;
+    const img = this.ui!.querySelector('.w-real-img') as HTMLImageElement;
+    const src = `${BASE}/real/${s.key}${IS_MOBILE ? '_m' : ''}.webp?v=${__BUILD__}`;
+    if (!img.src.endsWith(src)) { img.classList.remove('in'); img.src = src; }
+    (this.ui!.querySelector('.w-real-cap b') as HTMLElement).textContent = this.hooks!.label(s.label);
+    this.ui!.classList.add('w-realmode');
+    this.keys.clear(); this.joy.set(0, 0); this.vel.set(0, 0);
+    const tgt = new THREE.Vector2(s.pos[0], -s.pos[1]);
+    const near = tgt.distanceTo(new THREE.Vector2(this.pos.x, this.pos.z)) < 1.2 || s.room === this.room?.id;
+    if (!near) {
+      const c = this.cellOf(tgt.x, tgt.y), f = this.nearestFree(c[0], c[1], true);
+      const p = f && this.findPath(new THREE.Vector2(this.pos.x, this.pos.z), this.centre(f[0], f[1]));
+      if (p && p.length) { this.path = p; this.pathFace = undefined; this.realPhase = 'walk'; return; }
+    }
+    this.beginGlide();
+  }
+
+  private beginGlide() {
+    const s = this.real[this.realIdx];
+    if (!s) { this.realPhase = 'off'; return; }
+    this.path = [];
+    const p1 = new THREE.Vector3(s.pos[0], s.pos[2], -s.pos[1]);
+    const t1 = new THREE.Vector3(s.target[0], s.target[2], -s.target[1]);
+    const m = new THREE.Matrix4().lookAt(p1, t1, new THREE.Vector3(0, 1, 0));
+    const q1 = new THREE.Quaternion().setFromRotationMatrix(m);
+    // match the photo's lens: 90° wide on a 16:9 frame, cropped like object-fit: cover
+    const asp = this.camera.aspect, h = Math.tan(THREE.MathUtils.degToRad(s.hfov) / 2);
+    const f1 = THREE.MathUtils.radToDeg(2 * Math.atan(asp >= 16 / 9 ? h / asp : h / (16 / 9)));
+    const d = this.camera.position.distanceTo(p1);
+    this.glide = { p0: this.camera.position.clone(), p1, q0: this.camera.quaternion.clone(), q1, f0: this.camera.fov, f1, t: 0, dur: THREE.MathUtils.clamp(0.9 + d * 0.5, 1.1, 2.6) };
+    this.realPhase = 'glide';
+    this.ui!.querySelector('.w-real')!.classList.remove('show');
+  }
+
+  private realTick(dt: number) {
+    const g = this.glide;
+    if (this.realPhase === 'glide' && g) {
+      g.t = Math.min(1, g.t + dt / g.dur);
+      const e = g.t < 0.5 ? 4 * g.t ** 3 : 1 - Math.pow(-2 * g.t + 2, 3) / 2;
+      this.camera.position.lerpVectors(g.p0, g.p1, e);
+      this.camera.quaternion.slerpQuaternions(g.q0, g.q1, e);
+      this.camera.fov = g.f0 + (g.f1 - g.f0) * e;
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld();
+      if (g.t >= 1) {
+        this.realPhase = 'show';
+        const ov = this.ui!.querySelector('.w-real') as HTMLElement, img = ov.querySelector('img') as HTMLImageElement;
+        const reveal = () => { ov.classList.add('show'); img.classList.add('in'); };
+        if (img.complete && img.naturalWidth) reveal(); else img.decode().then(reveal).catch(reveal);
+      }
+    }
+    this.adapt(dt);
+  }
+
+  private stepReal(d: number) {
+    if (!this.real.length) return;
+    const n = (Math.max(0, this.realIdx) + d + this.real.length) % this.real.length;
+    const ov = this.ui!.querySelector('.w-real') as HTMLElement;
+    ov.classList.remove('show');
+    setTimeout(() => this.startReal(n), 380);
+  }
+
+  private exitReal() {
+    if (this.realPhase === 'off') return;
+    this.realPhase = 'off';
+    this.glide = undefined;
+    this.ui?.querySelector('.w-real')?.classList.remove('show');
+    this.ui?.classList.remove('w-realmode');
+    // hand the camera back to the walker where it stands
+    const e = new THREE.Euler().setFromQuaternion(this.camera.quaternion, 'YXZ');
+    this.yaw = this.yawT = e.y; this.pitch = this.pitchT = THREE.MathUtils.clamp(e.x, -1.25, 1.25);
+    const c = this.cellOf(this.camera.position.x, this.camera.position.z), f = this.nearestFree(c[0], c[1], true);
+    if (f) { const v = this.centre(f[0], f[1]); this.pos.set(v.x, EYE, v.y); }
+    this.path = [];
+    this.fit();
   }
 
   private tapWalk(vx: number, vy: number) {
@@ -674,6 +790,8 @@ export class Walkthrough {
 
   // ================================================================ simulation
   private tick(dt: number) {
+    if (this.realPhase === 'glide' || this.realPhase === 'show') { this.realTick(dt); this.drawMini(); return; }
+    if (this.realPhase === 'walk' && !this.path.length) this.beginGlide();
     const k = this.keys;
     let f = 0, s = 0;
     if (k.has('w') || k.has('arrowup')) f += 1;

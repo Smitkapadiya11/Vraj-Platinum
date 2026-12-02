@@ -570,3 +570,20 @@ html.walk-land .walk-ui { position: fixed; }
 .w-load.fail span { color: #fff; font-size: 13px; }
 .w-retry { margin-left: 8px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #f3d2ae, var(--copper)); color: #1a1009; font-weight: 600; cursor: pointer; pointer-events: auto; }
 body.walking #modal { z-index: 33; }
+
+/* ---- photoreal mode: the 3D view glides into the exact photo pose, then the photograph fades in */
+.w-real { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .9s cubic-bezier(.4,0,.2,1); }
+.w-real.show { opacity: 1; pointer-events: auto; }
+.w-real-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.0); }
+.w-real.show .w-real-img.in { animation: wRealDrift 14s ease-out forwards; }
+@keyframes wRealDrift { from { transform: scale(1.0); } to { transform: scale(1.045); } }
+.w-real-bar { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 18px; background: rgba(10,12,16,.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.12); max-width: calc(100% - 24px); }
+.w-real-cap { display: grid; gap: 2px; padding: 0 8px; min-width: 0; }
+.w-real-cap b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-real-cap small { font-size: 10.5px; color: rgba(255,255,255,.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wRealPrev, #wRealNext { width: 40px; padding: 0; justify-content: center; font-size: 20px; }
+.w-realbtn { background: linear-gradient(135deg, rgba(243,210,174,.95), rgba(200,128,79,.95)) !important; color: #1a1009 !important; font-weight: 700; }
+.walk-ui.w-realmode .joy, .walk-ui.w-realmode .w-cross, .walk-ui.w-realmode .walk-keys, .walk-ui.w-realmode .w-clickto { opacity: 0; pointer-events: none; transition: opacity .4s; }
+.walk-ui.w-realmode .w-mini { opacity: .0; pointer-events: none; transition: opacity .4s; }
+@media (max-width: 760px), (max-height: 500px) { .w-real-cap small { display: none; } .w-real-bar { bottom: 10px; } }
+.walk-ui .w-top { z-index: 2; }

@@ -1,0 +1,133 @@
+{
+ "aspect": 1.7777777777777777,
+ "spots": [
+  {
+   "key": "living",
+   "room": "living",
+   "label": "Living room",
+   "pos": [
+    5.5,
+    1.85,
+    1.5
+   ],
+   "target": [
+    3.6,
+    -1.7,
+    0.85
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "living_b",
+   "room": "living",
+   "label": "Living room \u00b7 TV wall",
+   "pos": [
+    4.9,
+    -2.3,
+    1.5
+   ],
+   "target": [
+    3.0,
+    1.5,
+    1.0
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "kitchen",
+   "room": "kitchen",
+   "label": "Kitchen & dining",
+   "pos": [
+    2.7,
+    0.2,
+    1.5
+   ],
+   "target": [
+    0.4,
+    1.6,
+    0.85
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "kitchen_b",
+   "room": "kitchen",
+   "label": "Kitchen",
+   "pos": [
+    1.15,
+    0.7,
+    1.5
+   ],
+   "target": [
+    1.1,
+    -1.5,
+    0.85
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "master",
+   "room": "bed2",
+   "label": "Master bedroom",
+   "pos": [
+    -0.75,
+    -0.45,
+    1.5
+   ],
+   "target": [
+    -3.1,
+    -2.3,
+    0.6
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "master_b",
+   "room": "bed2",
+   "label": "Master bedroom \u00b7 wardrobe",
+   "pos": [
+    -3.7,
+    -0.6,
+    1.5
+   ],
+   "target": [
+    -0.8,
+    -1.6,
+    0.9
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "bedroom",
+   "room": "bed1",
+   "label": "Bedroom 2",
+   "pos": [
+    -2.6,
+    0.7,
+    1.5
+   ],
+   "target": [
+    -4.5,
+    3.0,
+    0.6
+   ],
+   "hfov": 90
+  },
+  {
+   "key": "balcony",
+   "room": "roadbalcony",
+   "label": "Balcony \u00b7 14th-floor view",
+   "pos": [
+    4.0,
+    -3.45,
+    1.48
+   ],
+   "target": [
+    2.6,
+    -8.5,
+    1.05
+   ],
+   "hfov": 90
+  }
+ ]
+}
