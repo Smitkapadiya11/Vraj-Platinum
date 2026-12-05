@@ -534,6 +534,12 @@ body.walking { overscroll-behavior: none; touch-action: none; }
 .walk-ui .joy.on { border-color: var(--copper); transform: scale(1.04); }
 .walk-ui .joy i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff, #e8e2da); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+/* floating joystick: appears under the thumb; knob follows without CSS lag; glows copper while jogging */
+.walk-ui .joy.float { pointer-events: none; transition: border-color .15s; transform: none; opacity: .92; }
+.walk-ui .joy.on i { transition: none; will-change: transform; }
+.walk-ui .joy i { transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.walk-ui .joy.run { border-color: var(--copper); box-shadow: 0 0 0 6px rgba(200,140,80,.18); }
+.walk-ui canvas { touch-action: none; }
 .walk-ui .walk-keys { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 10px 18px; border-radius: 999px;
   font-size: 13px; background: rgba(12,15,20,.62); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; transition: opacity 1.2s; pointer-events: none; }
 .walk-ui .walk-keys b { color: var(--copper); font-weight: 800; }
