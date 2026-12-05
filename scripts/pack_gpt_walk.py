@@ -16,11 +16,8 @@ Prints a report and writes <out_dir>/gpt_report.json.
 import sys, os, json, glob
 import numpy as np, cv2
 
-rd, gd = sys.argv[1], sys.argv[2]
-out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'public', 'walk', 'hd')
-os.makedirs(out, exist_ok=True)
 MAXFLOW = 28.0       # px at 1536 wide: GPT keeps the layout, it only drifts a little
-REJECT = 0.42        # edge-agreement below this after alignment -> keep the old photo
+REJECT = float(os.environ.get('REJECT', 0.42))   # edge-agreement below this after alignment -> keep the old photo
 
 
 def struct(img):
@@ -46,7 +43,8 @@ def agree(a, b, tol=4):
     return float(2 * pa * pb / (pa + pb + 1e-9))
 
 
-def align(photo, render):
+def align(photo, render, maxflow=None):
+    maxflow = maxflow or MAXFLOW
     sp, sr = struct(photo), struct(render)
     dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
     dis.setFinestScale(1); dis.setPatchSize(16); dis.setPatchStride(6)
@@ -60,33 +58,51 @@ def align(photo, render):
         num = cv2.GaussianBlur(f[..., c] * w, (0, 0), 18); den = cv2.GaussianBlur(w, (0, 0), 18)
         f[..., c] = num / den
     mag = np.sqrt((f ** 2).sum(-1, keepdims=True))
-    f = f * np.minimum(1, MAXFLOW / (mag + 1e-6))
+    f = f * np.minimum(1, maxflow / (mag + 1e-6))
     h, wd = render.shape[:2]
     gx, gy = np.meshgrid(np.arange(wd, dtype=np.float32), np.arange(h, dtype=np.float32))
     return cv2.remap(photo, gx + f[..., 0], gy + f[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT), float(np.median(mag))
 
 
-report = []
-for p in sorted(glob.glob(os.path.join(gd, '*.png'))):
-    name = os.path.splitext(os.path.basename(p))[0]
-    rp = os.path.join(rd, name + '.png')
-    if not os.path.exists(rp):
-        continue
-    render = cv2.imread(rp); photo = cv2.imread(p)
-    if photo is None:
-        continue
-    photo = cv2.resize(photo, (render.shape[1], render.shape[0]), interpolation=cv2.INTER_LANCZOS4)
-    er = edges(render)
-    before = agree(edges(photo), er)
-    warped, drift = align(photo, render)
-    after = agree(edges(warped), er)
-    ok = after >= REJECT
-    rec = {'name': name, 'before': round(before, 3), 'after': round(after, 3), 'drift_px': round(drift, 1), 'used': ok}
-    report.append(rec)
-    print(f"{name:22s} edges {before:.2f} -> {after:.2f}  drift {drift:4.1f}px  {'OK' if ok else 'REJECTED (kept old photo)'}")
-    if ok:
-        cv2.imwrite(os.path.join(out, name + '.webp'), cv2.resize(warped, (1280, 720), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 86])
-        cv2.imwrite(os.path.join(out, name + '_m.webp'), cv2.resize(warped, (960, 540), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80])
-json.dump({'model': 'gpt-image-2.6-flare', 'items': report}, open(os.path.join(out, 'gpt_report.json'), 'w'), indent=1)
-u = sum(r['used'] for r in report)
-print(f'{u}/{len(report)} photos fitted')
+def main():
+    rd, gd = sys.argv[1], sys.argv[2]
+    out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'public', 'walk', 'hd')
+    os.makedirs(out, exist_ok=True)
+    real = sys.argv[4] if len(sys.argv) > 4 else os.path.join(os.path.dirname(out), 'real')
+    report = []
+    for p in sorted(glob.glob(os.path.join(gd, '*.png'))):
+        name = os.path.splitext(os.path.basename(p))[0]
+        rp = os.path.join(rd, name + '.png')
+        if not os.path.exists(rp):
+            continue
+        render = cv2.imread(rp); photo = cv2.imread(p)
+        if photo is None:
+            continue
+        # align at the photo's full resolution (2K), the render scaled up to it, so no detail is lost
+        H, W = photo.shape[:2]
+        sc = W / render.shape[1]
+        render_up = cv2.resize(render, (W, H), interpolation=cv2.INTER_CUBIC)
+        er = edges(render_up)
+        before = agree(edges(photo), er, tol=int(4 * sc))
+        warped, drift = align(photo, render_up, MAXFLOW * sc)
+        after = agree(edges(warped), er, tol=int(4 * sc))
+        ok = after >= REJECT
+        rec = {'name': name, 'before': round(before, 3), 'after': round(after, 3), 'drift_px': round(drift / sc, 1), 'used': ok}
+        report.append(rec)
+        print(f"{name:22s} edges {before:.2f} -> {after:.2f}  drift {drift / sc:4.1f}px  {'OK' if ok else 'REJECTED (kept old photo)'}")
+        if ok:
+            A = cv2.INTER_AREA
+            cv2.imwrite(os.path.join(out, name + '.webp'), cv2.resize(warped, (1600, 900), interpolation=A), [cv2.IMWRITE_WEBP_QUALITY, 88])
+            cv2.imwrite(os.path.join(out, name + '_m.webp'), cv2.resize(warped, (960, 540), interpolation=A), [cv2.IMWRITE_WEBP_QUALITY, 80])
+            if real and name.startswith('p_'):         # the same photo, full 2K, for the photo view / photo walk
+                k = name[2:]
+                cv2.imwrite(os.path.join(real, k + '.webp'), warped, [cv2.IMWRITE_WEBP_QUALITY, 90])
+                cv2.imwrite(os.path.join(real, k + '_p.webp'), cv2.resize(warped, (1600, 900), interpolation=A), [cv2.IMWRITE_WEBP_QUALITY, 86])
+                cv2.imwrite(os.path.join(real, k + '_m.webp'), cv2.resize(warped, (1280, 720), interpolation=A), [cv2.IMWRITE_WEBP_QUALITY, 82])
+    json.dump({'model': 'gpt-image-2.6-flare', 'items': report}, open(os.path.join(out, 'gpt_report.json'), 'w'), indent=1)
+    u = sum(r['used'] for r in report)
+    print(f'{u}/{len(report)} photos fitted')
+
+
+if __name__ == '__main__':
+    main()
