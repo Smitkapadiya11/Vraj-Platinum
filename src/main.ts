@@ -1065,9 +1065,9 @@ function openMore() {
       <a class="btn" href="tel:${PROJECT.phone}">${icon('phone')}${t('call')}</a>
       <a class="btn" href="${PROJECT.brochure}" target="_blank" rel="noopener">${icon('doc')}${t('brochure')}</a>
     </div>
-    <a class="ks-credit in-sheet" href="https://www.kapadiya.tech/" target="_blank" rel="noopener" aria-label="Built by PinYourSite, Kapadiya &amp; Sons. Visit kapadiya.tech">
+    <a class="ks-credit in-sheet" href="https://www.kapadiya.tech/" target="_blank" rel="noopener" aria-label="Built by PinYourSite, Kapadiya Tech Labs. Visit kapadiya.tech">
       <span class="ks-mark" aria-hidden="true">K<i>&amp;</i>S</span>
-      <span class="ks-txt"><small>Built by PinYourSite</small><b>Kapadiya &amp; Sons</b></span>
+      <span class="ks-txt"><small>Built by PinYourSite</small><b>Kapadiya Tech Labs</b></span>
       <span class="ks-go">kapadiya.tech <span aria-hidden="true">↗</span></span>
     </a>`);
   $('#sheet').querySelectorAll<HTMLElement>('[data-i]').forEach((b) => (b.onclick = () => items[+b.dataset.i!][2]()));
